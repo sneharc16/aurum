@@ -99,22 +99,27 @@ def generate_population(config: SimulationConfig, rng: np.random.Generator) -> P
     )
     member_since = _member_since_dates(config.end_date, tenure_months, rng)
 
-    response_segment = rng.choice(
-        np.array(["PERSUADABLE", "SURE_THING", "LOST_CAUSE", "SLEEPING_DOG"], dtype=object),
-        size=n,
-        p=np.array([0.25, 0.20, 0.40, 0.15]),
+    # Causal response types must be heterogeneous *and identifiable* from
+    # behavior available to models. Random hidden labels would make uplift
+    # recovery mathematically impossible and produce a dishonest benchmark.
+    privacy_sensitive = rng.random(n) < 0.15
+    response_segment = np.full(n, "PERSUADABLE", dtype=object)
+    response_segment[(theta < 0.45) | (archetype == "DORMANT")] = "LOST_CAUSE"
+    response_segment[theta > 0.74] = "SURE_THING"
+    response_segment[privacy_sensitive] = "SLEEPING_DOG"
+    # Retain realistic overlap/noise: not every behavioral signal maps
+    # perfectly to a causal type.
+    noisy = rng.random(n) < 0.08
+    response_segment[noisy] = rng.choice(
+        np.array(["PERSUADABLE", "SURE_THING", "LOST_CAUSE"], dtype=object),
+        size=int(noisy.sum()),
+        p=np.array([0.30, 0.20, 0.50]),
     )
-    # Align the latent labels with observable behavior without making them
-    # deterministic: dormant members usually lack affinity; high-theta members
-    # are frequently sure things.
-    dormant_override = (archetype == "DORMANT") & (rng.random(n) < 0.65)
-    sure_override = (theta > 0.82) & (rng.random(n) < 0.50)
-    response_segment[dormant_override] = "LOST_CAUSE"
-    response_segment[sure_override] = "SURE_THING"
-
-    privacy_probability = np.where(response_segment == "SLEEPING_DOG", 0.68, 0.06)
-    privacy_sensitive = rng.random(n) < privacy_probability
-    push_opt_in = rng.random(n) < np.clip(0.62 + 0.36 * theta - 0.45 * privacy_sensitive, 0.05, 0.98)
+    push_opt_in = rng.random(n) < np.clip(
+        0.62 + 0.36 * theta - 0.45 * privacy_sensitive,
+        0.05,
+        0.98,
+    )
 
     age_band = rng.choice(
         np.array(["18-34", "35-44", "45-54", "55+"], dtype=object),

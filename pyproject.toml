@@ -39,9 +39,10 @@ dev = [
 
 [project.scripts]
 aurum-simulate = "simulator.cli:main"
+aurum-train = "ml.train_all:main"
 
 [tool.setuptools.packages.find]
-include = ["simulator*", "warehouse*"]
+include = ["simulator*", "warehouse*", "actuarial*", "ml*"]
 
 [tool.ruff]
 target-version = "py311"
@@ -58,4 +59,4 @@ disallow_untyped_defs = true
 
 [tool.coverage.run]
 branch = true
-source = ["simulator"]
+source = ["simulator", "warehouse", "actuarial", "ml"]

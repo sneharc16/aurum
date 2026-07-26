@@ -158,7 +158,14 @@ def generate_churn_activity(
         next_anniversary = _next_anniversary(
             pd.Timestamp(row["member_since"]), config.end_date
         )
-        observed_days = (next_anniversary - config.end_date).days
+        days_to_next_anniversary = (next_anniversary - config.end_date).days
+        # Churn is observed at the next renewal; active members are followed
+        # through an additional renewal cycle and right-censored there.
+        observed_days = (
+            days_to_next_anniversary
+            if churned[position]
+            else days_to_next_anniversary + 365
+        )
         event_type = "CHURN" if churned[position] else "CENSORED_ACTIVE"
         membership_rows.append(
             {

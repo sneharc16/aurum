@@ -1,10 +1,13 @@
-.PHONY: install check test demo full clean-generated
+.PHONY: install install-all check test demo full train clean-generated
 
 install:
 	python -m pip install -e ".[dev]"
 
+install-all:
+	python -m pip install -e ".[ml,warehouse,api,dev]"
+
 check:
-	python -m compileall -q simulator warehouse tests
+	python -m compileall -q simulator warehouse actuarial ml tests
 	python -m unittest discover -s tests -v
 
 test:
@@ -15,6 +18,9 @@ demo:
 
 full:
 	python -m simulator.cli --profile full --output data/full
+
+train:
+	python -m ml.train_all --data data/demo --output models/demo
 
 clean-generated:
 	python -m simulator.cli --clean-output --output data/demo

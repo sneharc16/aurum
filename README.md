@@ -36,8 +36,8 @@ RVR = trailing-12-month realized benefit value / annual fee
 |---|---|---|
 | 1 | Reproducible synthetic population and event simulator | Complete |
 | 2 | BigQuery schema, entitlement graph, and value ledger | Complete |
-| 3 | Protection actuarial valuation and lounge counterfactual | Planned |
-| 4 | Calibrated redemption, churn-survival, and causal-uplift ML | Planned |
+| 3 | Protection actuarial valuation and lounge counterfactual | Complete |
+| 4 | Calibrated redemption, churn-survival, and causal-uplift ML | Complete |
 | 5 | Attention-constrained nudge optimizer and measurement | Planned |
 | 6 | FastAPI serving layer | Planned |
 | 7 | React member experience and issuer console | Planned |
@@ -66,7 +66,7 @@ instead of retaining the full transaction history in memory.
 Run validation:
 
 ```bash
-python -m compileall -q simulator warehouse tests
+python -m compileall -q simulator warehouse actuarial ml tests
 python -m unittest discover -s tests -v
 ```
 
@@ -77,6 +77,35 @@ entitlement accruals, greedy redemption matching, refund claw-backs, a
 cent-balanced member value ledger, RVR summaries, and portfolio breakage
 serving tables. See [`warehouse/README.md`](warehouse/README.md) for execution
 order and the credential-free pandas parity path.
+
+## Phases 3–4 actuarial and ML
+
+The actuarial layer values purchase protection, return protection, and trip
+delay with configurable event assumptions, a closed-form limited expected
+LogNormal loss, and Beta-Binomial claim-rate shrinkage. A Poisson GLM estimates
+member-specific counterfactual lounge use from observed travel.
+
+The ML plane contains:
+
+- M1: leakage-safe period-close features, temporal splits, and isotonic
+  calibration before probability meets dollars;
+- M2: XGBoost AFT survival when XGBoost is installed, with a tested
+  scikit-learn fallback and an out-of-time renewal-cohort evaluation;
+- M3: an X-learner, T-learner, and class-transformation baseline evaluated on
+  held-out randomized waves with Qini, AUUC, uplift-at-k, and simulator-only
+  oracle recovery.
+
+Train versioned artifacts:
+
+```bash
+python -m pip install -e ".[ml]"
+aurum-train --data data/demo --output models/demo
+```
+
+Each model run writes `model.json`, `metrics.json`, native XGBoost JSON when
+available, joblib portability artifacts, and model-specific diagnostics under
+`models/demo/<model>/<UTC-version>/`. See
+[`docs/models.md`](docs/models.md) for the mathematical and leakage contracts.
 
 ## Phase 1 outputs
 
