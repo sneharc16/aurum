@@ -91,3 +91,18 @@ CREATE TABLE IF NOT EXISTS aurum.value_fit_queue (
 PARTITION BY DATE(computed_at)
 CLUSTER BY member_id, next_best_action, product_id
 OPTIONS (require_partition_filter = TRUE);
+
+-- Final API projection. Each document is produced offline from reconciled
+-- serving tables, so the request path performs no ledger or model math.
+CREATE TABLE IF NOT EXISTS aurum.api_serving_documents (
+  as_of_date DATE NOT NULL,
+  document_key STRING NOT NULL,
+  member_id STRING,
+  campaign_id STRING,
+  payload JSON NOT NULL,
+  computed_at TIMESTAMP NOT NULL,
+  data_provenance STRING NOT NULL
+)
+PARTITION BY as_of_date
+CLUSTER BY document_key, member_id, campaign_id
+OPTIONS (require_partition_filter = TRUE);

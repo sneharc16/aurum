@@ -39,7 +39,7 @@ RVR = trailing-12-month realized benefit value / annual fee
 | 3 | Protection actuarial valuation and lounge counterfactual | Complete |
 | 4 | Calibrated redemption, churn-survival, and causal-uplift ML | Complete |
 | 5 | Attention-constrained nudge optimizer and measurement | Complete |
-| 6 | FastAPI serving layer | Planned |
+| 6 | FastAPI serving layer | Complete |
 | 7 | React member experience and issuer console | Planned |
 | 8 | Evaluation harness, demo, and Cloud Run deployment | Planned |
 
@@ -121,6 +121,22 @@ value and 60-day category spend, discount revenue at the configurable 2.3%
 take-rate, and outreach-cost ROI. The deterministic Value Fit Advisor can route
 members to `DOWNGRADE_SAVE`, `UPGRADE_OFFER`, `ENROLL_NOW`, or causal `NUDGE`
 after replaying their own trailing spend against each product grid.
+
+## Phase 6 FastAPI serving layer
+
+The API ships all eight requested member and issuer endpoints with Pydantic v2
+contracts, async repository methods, a BigQuery document repository, a
+credential-free synthetic repository, TTL caching, bounded CORS, request IDs,
+latency headers, structured logs, and uniform error envelopes. It reads only
+pre-materialized serving documents.
+
+```bash
+python -m pip install -e ".[api,dev]"
+uvicorn api.app:app --host 0.0.0.0 --port 8080
+```
+
+Then open `http://localhost:8080/docs`. The synthetic showcase member is
+`M00000427`. See [`docs/api.md`](docs/api.md) for endpoint and BigQuery modes.
 
 ## Phase 1 outputs
 

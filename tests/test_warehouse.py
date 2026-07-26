@@ -95,8 +95,8 @@ class WarehouseTests(unittest.TestCase):
         decision_ddl = (
             SQL_DIR / "02_decision_tables.sql"
         ).read_text(encoding="utf-8").upper()
-        self.assertGreaterEqual(decision_ddl.count("PARTITION BY"), 4)
-        self.assertGreaterEqual(decision_ddl.count("CLUSTER BY"), 5)
+        self.assertGreaterEqual(decision_ddl.count("PARTITION BY"), 5)
+        self.assertGreaterEqual(decision_ddl.count("CLUSTER BY"), 6)
         self.assertNotIn("TRUE_INDIVIDUAL_UPLIFT", decision_ddl)
 
     def test_all_simulator_raw_tables_have_explicit_load_schemas(self) -> None:
