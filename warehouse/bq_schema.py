@@ -1,0 +1,171 @@
+"""Explicit BigQuery schemas for simulator Parquet ingestion."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class Field:
+    name: str
+    field_type: str
+    mode: str = "NULLABLE"
+
+
+def required(name: str, field_type: str) -> Field:
+    return Field(name, field_type, "REQUIRED")
+
+
+TABLE_SCHEMAS: dict[str, tuple[Field, ...]] = {
+    "dim_member": (
+        required("member_id", "STRING"),
+        required("product_id", "STRING"),
+        required("member_since", "DATE"),
+        required("anniversary_month", "INT64"),
+        Field("age_band", "STRING"),
+        Field("tenure_band", "STRING"),
+        Field("spend_tier", "STRING"),
+        Field("push_opt_in", "BOOL"),
+        Field("privacy_sensitive", "BOOL"),
+        Field("service_complaints_12m", "INT64"),
+        required("data_provenance", "STRING"),
+    ),
+    "dim_card_product": (
+        required("product_id", "STRING"),
+        required("card_name", "STRING"),
+        required("annual_fee_usd", "NUMERIC"),
+        required("currency", "STRING"),
+        required("effective_from", "DATE"),
+        Field("effective_to", "DATE"),
+    ),
+    "dim_benefit_catalog": (
+        required("benefit_id", "STRING"),
+        required("product_id", "STRING"),
+        required("benefit_name", "STRING"),
+        required("benefit_type", "STRING"),
+        required("cadence", "STRING"),
+        Field("period_cap_usd", "NUMERIC"),
+        Field("eligible_mcc", "STRING", "REPEATED"),
+        Field("eligible_mcc_groups", "STRING", "REPEATED"),
+        Field("eligible_merchants", "STRING", "REPEATED"),
+        required("enrollment_required", "BOOL"),
+        required("valuation_method", "STRING"),
+        Field("market_proxy_usd", "NUMERIC"),
+        required("risk_window_days", "INT64"),
+        Field("december_cap_usd", "NUMERIC"),
+        required("effective_from", "DATE"),
+        Field("effective_to", "DATE"),
+        required("rules_version", "STRING"),
+    ),
+    "dim_mcc_map": (
+        required("mcc", "STRING"),
+        required("mcc_group", "STRING"),
+        Field("merchant_name", "STRING"),
+        required("rules_version", "STRING"),
+    ),
+    "fact_card_holdings": (
+        required("holding_id", "STRING"),
+        required("member_id", "STRING"),
+        required("product_id", "STRING"),
+        required("active_from", "DATE"),
+        Field("active_to", "DATE"),
+        required("status", "STRING"),
+        required("data_provenance", "STRING"),
+    ),
+    "fact_benefit_enrollments": (
+        required("member_id", "STRING"),
+        required("benefit_id", "STRING"),
+        required("product_id", "STRING"),
+        required("enrollment_status", "STRING"),
+        Field("enrolled_ts", "TIMESTAMP"),
+        Field("source", "STRING"),
+        required("data_provenance", "STRING"),
+    ),
+    "fact_transactions": (
+        required("txn_id", "STRING"),
+        required("member_id", "STRING"),
+        required("event_ts", "TIMESTAMP"),
+        required("txn_date", "DATE"),
+        required("mcc", "STRING"),
+        required("mcc_group", "STRING"),
+        Field("merchant_id", "STRING"),
+        Field("merchant_name", "STRING"),
+        required("amount_usd", "NUMERIC"),
+        required("transaction_type", "STRING"),
+        Field("original_txn_id", "STRING"),
+        required("data_provenance", "STRING"),
+    ),
+    "fact_redemptions": (
+        required("redemption_id", "STRING"),
+        required("member_id", "STRING"),
+        required("product_id", "STRING"),
+        required("benefit_id", "STRING"),
+        required("period_start", "DATE"),
+        required("period_end", "DATE"),
+        required("txn_id", "STRING"),
+        required("matched_amount_usd", "NUMERIC"),
+        required("matched_ts", "TIMESTAMP"),
+        required("data_provenance", "STRING"),
+    ),
+    "fact_lounge_visits": (
+        required("visit_id", "STRING"),
+        required("member_id", "STRING"),
+        required("product_id", "STRING"),
+        required("benefit_id", "STRING"),
+        required("visit_ts", "TIMESTAMP"),
+        required("visit_date", "DATE"),
+        Field("airport_code", "STRING"),
+        Field("guest_count", "INT64"),
+        required("market_proxy_usd", "NUMERIC"),
+        required("data_provenance", "STRING"),
+    ),
+    "fact_protection_claims": (
+        required("claim_id", "STRING"),
+        required("member_id", "STRING"),
+        required("product_id", "STRING"),
+        required("benefit_id", "STRING"),
+        required("txn_id", "STRING"),
+        required("event_ts", "TIMESTAMP"),
+        required("filed_ts", "TIMESTAMP"),
+        required("claimed_amount_usd", "NUMERIC"),
+        required("approved_amount_usd", "NUMERIC"),
+        required("status", "STRING"),
+        required("data_provenance", "STRING"),
+    ),
+    "fact_app_events": (
+        required("event_id", "STRING"),
+        required("member_id", "STRING"),
+        required("event_ts", "TIMESTAMP"),
+        required("event_date", "DATE"),
+        required("event_type", "STRING"),
+        required("data_provenance", "STRING"),
+    ),
+    "fact_nudges": (
+        required("nudge_id", "STRING"),
+        required("campaign_id", "STRING"),
+        required("member_id", "STRING"),
+        required("benefit_id", "STRING"),
+        required("channel", "STRING"),
+        required("eligible_ts", "TIMESTAMP"),
+        Field("sent_ts", "TIMESTAMP"),
+        required("treated", "BOOL"),
+        required("opened", "BOOL"),
+        required("redeemed_within_14d", "BOOL"),
+        Field("outcome_redemption_id", "STRING"),
+        Field("outcome_value_usd", "NUMERIC"),
+        Field("category_spend_60d_usd", "NUMERIC"),
+        Field("dollars_at_risk_usd", "NUMERIC"),
+        Field("nudges_received_90d", "INT64"),
+        required("data_provenance", "STRING"),
+    ),
+    "fact_membership_events": (
+        required("membership_event_id", "STRING"),
+        required("member_id", "STRING"),
+        required("product_id", "STRING"),
+        required("anniversary_date", "DATE"),
+        required("event_ts", "TIMESTAMP"),
+        required("event_type", "STRING"),
+        required("observed_days", "INT64"),
+        required("data_provenance", "STRING"),
+    ),
+}
