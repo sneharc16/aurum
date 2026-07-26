@@ -4,7 +4,7 @@ install:
 	python -m pip install -e ".[dev]"
 
 check:
-	python -m compileall -q simulator tests
+	python -m compileall -q simulator warehouse tests
 	python -m unittest discover -s tests -v
 
 test:

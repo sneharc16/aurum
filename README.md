@@ -34,8 +34,8 @@ RVR = trailing-12-month realized benefit value / annual fee
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Reproducible synthetic population and event simulator | In progress |
-| 2 | BigQuery schema, entitlement graph, and value ledger | Planned |
+| 1 | Reproducible synthetic population and event simulator | Complete |
+| 2 | BigQuery schema, entitlement graph, and value ledger | Complete |
 | 3 | Protection actuarial valuation and lounge counterfactual | Planned |
 | 4 | Calibrated redemption, churn-survival, and causal-uplift ML | Planned |
 | 5 | Attention-constrained nudge optimizer and measurement | Planned |
@@ -66,9 +66,17 @@ instead of retaining the full transaction history in memory.
 Run validation:
 
 ```bash
-python -m compileall -q simulator tests
+python -m compileall -q simulator warehouse tests
 python -m unittest discover -s tests -v
 ```
+
+## Phase 2 warehouse
+
+The warehouse layer ships BigQuery Standard SQL for all raw facts, deterministic
+entitlement accruals, greedy redemption matching, refund claw-backs, a
+cent-balanced member value ledger, RVR summaries, and portfolio breakage
+serving tables. See [`warehouse/README.md`](warehouse/README.md) for execution
+order and the credential-free pandas parity path.
 
 ## Phase 1 outputs
 

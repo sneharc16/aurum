@@ -41,7 +41,7 @@ dev = [
 aurum-simulate = "simulator.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["simulator*"]
+include = ["simulator*", "warehouse*"]
 
 [tool.ruff]
 target-version = "py311"
