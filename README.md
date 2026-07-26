@@ -38,7 +38,7 @@ RVR = trailing-12-month realized benefit value / annual fee
 | 2 | BigQuery schema, entitlement graph, and value ledger | Complete |
 | 3 | Protection actuarial valuation and lounge counterfactual | Complete |
 | 4 | Calibrated redemption, churn-survival, and causal-uplift ML | Complete |
-| 5 | Attention-constrained nudge optimizer and measurement | Planned |
+| 5 | Attention-constrained nudge optimizer and measurement | Complete |
 | 6 | FastAPI serving layer | Planned |
 | 7 | React member experience and issuer console | Planned |
 | 8 | Evaluation harness, demo, and Cloud Run deployment | Planned |
@@ -66,7 +66,7 @@ instead of retaining the full transaction history in memory.
 Run validation:
 
 ```bash
-python -m compileall -q simulator warehouse actuarial ml tests
+python -m compileall -q simulator warehouse actuarial ml nudge tests
 python -m unittest discover -s tests -v
 ```
 
@@ -106,6 +106,21 @@ Each model run writes `model.json`, `metrics.json`, native XGBoost JSON when
 available, joblib portability artifacts, and model-specific diagnostics under
 `models/demo/<model>/<UTC-version>/`. See
 [`docs/models.md`](docs/models.md) for the mathematical and leakage contracts.
+
+## Phase 5 decision and measurement engine
+
+`nudge/` turns causal effects into auditable action. It implements the exact EIV
+equation, retention weighting, exponential fatigue cost, channel consent,
+negative-uplift suppression, structural-breakage enrollment routing, and hard
+2-per-week / 6-per-30-day limits. A Beta-Bernoulli Thompson sampler chooses only
+the last-mile channel/daypart; it never decides who sees their benefits.
+
+Every wave receives a member-level 10% ghost holdout. Campaign reporting
+includes a two-proportion z-test for redemption, Welch intervals for redemption
+value and 60-day category spend, discount revenue at the configurable 2.3%
+take-rate, and outreach-cost ROI. The deterministic Value Fit Advisor can route
+members to `DOWNGRADE_SAVE`, `UPGRADE_OFFER`, `ENROLL_NOW`, or causal `NUDGE`
+after replaying their own trailing spend against each product grid.
 
 ## Phase 1 outputs
 

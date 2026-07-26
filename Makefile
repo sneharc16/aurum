@@ -7,7 +7,7 @@ install-all:
 	python -m pip install -e ".[ml,warehouse,api,dev]"
 
 check:
-	python -m compileall -q simulator warehouse actuarial ml tests
+	python -m compileall -q simulator warehouse actuarial ml nudge tests
 	python -m unittest discover -s tests -v
 
 test:

@@ -11,6 +11,7 @@ Run the scripts from the repository root against the selected GCP project:
 ```bash
 bq query --use_legacy_sql=false < warehouse/sql/00_create_dataset.sql
 bq query --use_legacy_sql=false < warehouse/sql/01_raw_tables.sql
+bq query --use_legacy_sql=false < warehouse/sql/02_decision_tables.sql
 bq query --use_legacy_sql=false < warehouse/sql/10_entitlement_accruals.sql
 bq query --use_legacy_sql=false < warehouse/sql/20_redemption_matching.sql
 bq query --use_legacy_sql=false < warehouse/sql/30_value_ledger.sql
@@ -32,6 +33,11 @@ python -m warehouse.load_to_bigquery \
 
 The loader imports the Google client lazily, so local/offline use does not
 require cloud dependencies or credentials.
+
+Decision outputs are appended with explicit schemas through
+`nudge.bq_writer.write_decision_outputs`. The queue stores every calibrated
+probability, uplift estimate, dollar input, fatigue cost, model version, and
+rules version needed to reconstruct an outreach decision.
 
 ## Accounting invariants
 
