@@ -1,4 +1,4 @@
-.PHONY: install install-all check test demo full train api clean-generated
+.PHONY: install install-all check test demo full train api web-install web-check web-dev clean-generated
 
 install:
 	python -m pip install -e ".[dev]"
@@ -24,6 +24,16 @@ train:
 
 api:
 	uvicorn api.app:app --host 0.0.0.0 --port 8080 --reload
+
+web-install:
+	npm --prefix web ci
+
+web-check:
+	npm --prefix web run lint
+	npm --prefix web test
+
+web-dev:
+	npm --prefix web run dev -- --host 0.0.0.0
 
 clean-generated:
 	python -m simulator.cli --clean-output --output data/demo

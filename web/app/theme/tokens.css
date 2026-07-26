@@ -1,0 +1,50 @@
+:root {
+  --aurum-blue: #006fcf;
+  --aurum-blue-hover: #005fb2;
+  --aurum-deep: #00175a;
+  --aurum-sky: #e6f1fb;
+
+  --n-0: #ffffff;
+  --n-50: #f7f8fa;
+  --n-100: #ecedef;
+  --n-200: #e3e6e8;
+  --n-400: #72787e;
+  --n-600: #53565a;
+  --n-900: #1a1f24;
+
+  --value-realized: #007d6e;
+  --value-at-risk: #806400;
+  --value-at-risk-bg: #fbf6e9;
+  --value-forfeited: #b00020;
+
+  --border: #e3e6e8;
+  --shadow-card:
+    0 1px 2px rgba(16, 24, 40, 0.05),
+    0 4px 12px rgba(16, 24, 40, 0.06);
+  --shadow-raised:
+    0 2px 4px rgba(16, 24, 40, 0.06),
+    0 12px 24px rgba(16, 24, 40, 0.09);
+  --radius: 12px;
+
+  --font-ui:
+    "Libre Franklin Variable", "Libre Franklin", "Helvetica Neue", Arial,
+    sans-serif;
+  --font-editorial:
+    "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+
+  --display: 2.44rem;
+  --h1: 1.95rem;
+  --h2: 1.56rem;
+  --body: 1rem;
+  --small: 0.8rem;
+  --micro: 0.64rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+}

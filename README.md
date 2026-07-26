@@ -40,8 +40,24 @@ RVR = trailing-12-month realized benefit value / annual fee
 | 4 | Calibrated redemption, churn-survival, and causal-uplift ML | Complete |
 | 5 | Attention-constrained nudge optimizer and measurement | Complete |
 | 6 | FastAPI serving layer | Complete |
-| 7 | React member experience and issuer console | Planned |
-| 8 | Evaluation harness, demo, and Cloud Run deployment | Planned |
+| 7 | React member experience and issuer console | Complete |
+| 8 | Evaluation harness, demo, CI, and Cloud Run deployment | In progress |
+
+## Live experience
+
+The production AURUM experience is deployed at
+[`aurum-value.dxtx8yxfjr.chatgpt.site`](https://aurum-value.dxtx8yxfjr.chatgpt.site).
+The default route is the card-member Value Meter; `/console` opens the issuer
+analytics and decision console. Every displayed identity and observation is
+synthetic.
+
+Run the same React/Vite application locally with Node.js 22.13 or later:
+
+```bash
+make web-install
+make web-check
+make web-dev
+```
 
 ## Phase 1 quick start
 
@@ -137,6 +153,20 @@ uvicorn api.app:app --host 0.0.0.0 --port 8080
 
 Then open `http://localhost:8080/docs`. The synthetic showcase member is
 `M00000427`. See [`docs/api.md`](docs/api.md) for endpoint and BigQuery modes.
+
+## Phase 7 React experience
+
+`web/` provides two responsive, keyboard-accessible surfaces backed by the same
+serving-document contracts as the API:
+
+- a member Value Meter with realized value, unrealized value, protection
+  estimates, causal next-best action, and a transparent fee-value what-if;
+- an issuer console with portfolio waterfall, breakage, RVR and churn,
+  causal-uplift diagnostics, ROI intervals, campaign controls, and the Value Fit
+  review queue.
+
+The experience uses React, TypeScript, Vite/Vinext, Recharts, and repository-local
+design tokens. See [`web/README.md`](web/README.md) for routes and validation.
 
 ## Phase 1 outputs
 
