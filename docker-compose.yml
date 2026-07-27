@@ -1,0 +1,48 @@
+# AURUM · Local development
+#
+# Runs the FastAPI service and the React web app together for local testing.
+#
+#   docker compose up --build          # both services
+#   docker compose up api              # api only
+#
+# Web hits `http://api:8080` via a compose network alias.
+# From the host: web → http://localhost:5173, api → http://localhost:8080
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: aurum-api:local
+    ports:
+      - "8080:8080"
+    environment:
+      ENV: development
+      WEB_CONCURRENCY: 1
+      AURUM_REPOSITORY_MODE: synthetic
+      LOG_LEVEL: DEBUG
+    volumes:
+      # Optional: mount data/ so you can iterate on serving docs without
+      # rebuilding the image every time.
+      - ./data:/app/data:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/docs"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  web:
+    image: node:22-slim
+    working_dir: /app
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8080
+    volumes:
+      - ./web:/app
+    command: >
+      sh -c "npm ci --prefer-offline --no-audit && npm run dev -- --host 0.0.0.0"
+    depends_on:
+      api:
+        condition: service_healthy
