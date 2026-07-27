@@ -180,6 +180,17 @@ a {
   text-transform: uppercase;
 }
 
+.data-source-note {
+  display: inline-block;
+  margin: 8px 0 0;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--n-100);
+  color: var(--n-600);
+  font-size: var(--micro);
+  font-weight: 600;
+}
+
 .card {
   border: 1px solid var(--border);
   border-radius: var(--radius);

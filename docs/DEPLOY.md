@@ -141,7 +141,7 @@ vercel link                     # creates .vercel/project.json (add to .gitignor
 ### 2. Set the API URL
 
 ```bash
-vercel env add VITE_API_BASE_URL production
+vercel env add AURUM_API_BASE_URL production
 # When prompted, paste the Cloud Run URL from the API deploy step.
 ```
 
@@ -168,27 +168,25 @@ In the Vercel dashboard → your project → Settings → Domains → add
 
 ## Wire them together
 
-Two things need to happen:
+Just one thing needs to happen: **the web app knows the API URL.** Set
+`AURUM_API_BASE_URL` in Vercel (or Render, or wherever the web service
+runs) to the API's URL. `web/lib/api-client.ts` reads it via
+`process.env.AURUM_API_BASE_URL` inside the React Server Components that
+render `/` and `/console` (`web/app/page.tsx`, `web/app/console/page.tsx`)
+-- the fetch happens server-side, at request time, before any HTML reaches
+the browser.
 
-1. **The web app knows the API URL.** You already set `VITE_API_BASE_URL`
-   in Vercel.
-2. **The API allows the web app's origin in CORS.** In `api/app.py` (or
-   wherever CORS middleware is configured), add your Vercel domain:
+Because that fetch is server-to-server, **CORS does not need to be
+configured for it** -- CORS only governs browser-initiated cross-origin
+requests, and the browser never talks to the API directly in this path.
+`api/app.py`'s `AURUM_CORS_ORIGINS` setting only matters if you later add
+client-side calls to the API (e.g. wiring the "Use it" or "Preview"
+buttons to real write endpoints).
 
-   ```python
-   app.add_middleware(
-       CORSMiddleware,
-       allow_origins=[
-           "https://aurum-web-sneharc16.vercel.app",
-           "https://aurum.yourdomain.com",
-           "http://localhost:5173",          # local dev
-       ],
-       allow_methods=["GET", "POST"],
-       allow_headers=["*"],
-   )
-   ```
-
-   Redeploy the API after editing.
+If `AURUM_API_BASE_URL` is unset, or the API is unreachable when a page
+renders, the frontend falls back to the built-in synthetic demo data
+(`web/lib/demo-data.ts`, `web/lib/console-data.ts`) and shows a small
+"Live API unreachable" note rather than failing.
 
 ---
 
@@ -291,13 +289,12 @@ Blueprint — no service accounts, no Artifact Registry, no Vercel account.
    visible in the dashboard once the build finishes.
 
 The Cloud Run+Vercel path and the Render path are **not mutually
-exclusive** — you can run both. Note that today the web app renders
-static synthetic demo data (`web/lib/demo-data.ts`) rather than calling
-the API at runtime — same as the existing Vercel deploy — so the two
-Render services come up independently viewable but not yet wired
-together. If the frontend is later updated to call the API, set
-`VITE_API_BASE_URL` on `aurum-web` to the `aurum-api` service's URL from
-the dashboard.
+exclusive** — you can run both. The web app fetches from the API
+server-side (see [Wire them together](#wire-them-together)) whenever
+`AURUM_API_BASE_URL` is set — set it on `aurum-web` to the `aurum-api`
+service's URL from the Render dashboard once `aurum-api` is up. Until
+then, or if the API becomes unreachable, `aurum-web` falls back to its
+built-in synthetic demo data automatically.
 
 Trade-off: Render's free tier (used here for `aurum-web`) sleeps after
 15 min idle (first request takes ~30s to wake). `aurum-api` is on the
@@ -322,11 +319,11 @@ demo, either is fine.
 | `BQ_DATASET` | if `bigquery` | `aurum` | Dataset name |
 | `LOG_LEVEL` | no | `INFO` | `DEBUG` for troubleshooting |
 
-### Web (Vercel)
+### Web (Vercel, Render, or any Node host)
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | yes | Full API origin, no trailing slash |
+| `AURUM_API_BASE_URL` | no | Full API origin, no trailing slash. Server-side only (read via `process.env`, never sent to the browser). Unset → renders synthetic demo data instead of calling the API. |
 
 ---
 
@@ -338,17 +335,24 @@ Likely out-of-memory in Cloud Build's default machine. The
 `cloudbuild.yaml` already uses `E2_HIGHCPU_8` which has enough. If you
 edited to a smaller type, bump it back.
 
-### Web deploy fails: `VITE_API_BASE_URL not set`
+### Web app shows demo data instead of live numbers
 
-Vercel needs the env var configured *for the environment you're
-deploying to*. Run `vercel env ls` — you should see the variable listed
-for `production`. If not: `vercel env add VITE_API_BASE_URL production`.
+This is either intentional (no `AURUM_API_BASE_URL` configured, so it's
+using the built-in fallback on purpose) or the fetch failed — check for
+the "Live API unreachable" note on the page. If present: confirm
+`AURUM_API_BASE_URL` is set for the environment you're deploying to
+(`vercel env ls`, or the Render dashboard's env var list), and that it's
+reachable from the web service (try `curl <that URL>/healthz` from
+somewhere with equivalent network access).
 
 ### CORS error in browser console
 
-The API isn't allowing your Vercel origin. Update the CORS `allow_origins`
-in `api/app.py` and redeploy. Wildcards work but are a security
-anti-pattern — list your domains explicitly.
+This should not come up for the default page loads (`/`, `/console`) —
+they fetch server-side, which isn't subject to CORS. If you've added a
+*client-side* call to the API (e.g. wiring a button to a live POST
+endpoint), update `AURUM_CORS_ORIGINS` in the API's environment to
+include your web app's origin, and redeploy the API. Wildcards work but
+are a security anti-pattern — list your domains explicitly.
 
 ### Cold start too slow
 

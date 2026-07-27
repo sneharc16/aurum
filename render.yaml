@@ -14,12 +14,13 @@
 #
 # CLI alternative: install the `render` CLI, then `render blueprint launch`.
 #
-# These two services are NOT wired together yet: the web app currently
-# renders static synthetic demo data (see web/lib/demo-data.ts) rather than
-# calling the API at runtime, the same as the existing Vercel deploy path.
-# If/when the frontend is updated to call the API, set `VITE_API_BASE_URL`
-# on aurum-web to the aurum-api service's `.onrender.com` URL from the
-# dashboard, matching docs/DEPLOY.md's Vercel wiring instructions.
+# aurum-web fetches from aurum-api server-side (see web/lib/api-client.ts)
+# whenever AURUM_API_BASE_URL is set -- that fetch never reaches the
+# browser, so no CORS configuration is needed for it. Because aurum-api's
+# URL is only known after its first deploy, AURUM_API_BASE_URL below is
+# `sync: false` (Render prompts for it in the dashboard instead of reading
+# a value from this file). Until it's set, or if aurum-api is unreachable,
+# aurum-web falls back to its built-in synthetic demo data automatically.
 
 services:
   - type: web
@@ -65,6 +66,11 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22.13.0
+      # Set to the aurum-api service's https://....onrender.com URL once
+      # it's deployed. `sync: false` means Render prompts for this value
+      # in the dashboard rather than reading it from this file.
+      - key: AURUM_API_BASE_URL
+        sync: false
     autoDeploy: true
 
 # Optional: pair a Postgres if you want persistence layer without BigQuery.

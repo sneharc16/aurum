@@ -28,14 +28,151 @@ import {
   Users,
 } from "lucide-react";
 import {
-  benefits,
-  qini,
-  rvrDistribution,
+  benefits as demoBenefits,
+  qini as demoQini,
+  rvrDistribution as demoRvrDistribution,
   valueFitQueue,
-  waterfall,
+  waterfall as demoWaterfall,
 } from "@/lib/console-data";
+import type { ConsoleViewResult } from "@/lib/api-client";
 import { Card, Chip, Eyebrow, Money } from "@/components/ui";
 import { SiteHeader } from "@/components/site-header";
+
+const WATERFALL_FILL: Record<string, string> = {
+  Entitled: "#00175A",
+  Redeemed: "#007D6E",
+  Structural: "#B00020",
+  Behavioral: "#C9A227",
+  "At risk": "#C9A227",
+};
+
+const FEATURE_DISPLAY_NAME: Record<string, string> = {
+  rvr_12m: "RVR",
+};
+
+function humanizeFeatureName(rawName: string): string {
+  const known = FEATURE_DISPLAY_NAME[rawName];
+  if (known) return known;
+  // Fallback for any SHAP column name the model returns that isn't in the
+  // lookup above: "tenure_months" -> "Tenure months" rather than showing
+  // a raw snake_case identifier in the console's prose.
+  return rawName
+    .split("_")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function formatUsd(value: number): string {
+  return value.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  });
+}
+
+function resolveConsoleData(live: ConsoleViewResult) {
+  if (live.status !== "live") {
+    return {
+      waterfall: demoWaterfall,
+      benefits: demoBenefits,
+      rvrDistribution: demoRvrDistribution,
+      qini: demoQini,
+      moneyBurningThisWeek: 486220,
+      portfolioRvr: "0.93×",
+      atRiskRenewals: "2,184",
+      measuredCampaignRoi: "39.1×",
+      cIndex: "0.772",
+      topDriver: "RVR",
+      qiniCoefficient: "0.062",
+      upliftAt10: "+23.4%",
+      upliftAt20: "+20.1%",
+      trueEffectCorrelation: "0.407",
+      redemptionValue: 18420,
+      redemptionCi: "$13,870–$22,970",
+      categorySpend: 96800,
+      categorySpendCi: "$61,200–$132,400",
+      discountRevenue: 2226.4,
+      pValueLabel: "Redemption z-test · p = 0.004",
+      dataNote:
+        live.status === "unreachable"
+          ? "Live API unreachable — showing offline demo data."
+          : null,
+    };
+  }
+
+  const { breakage, churn, campaign } = live.data;
+  const toMillions = (usd: number) => usd / 1_000_000;
+
+  const waterfall = [
+    { name: "Entitled", amount: toMillions(breakage.waterfall.entitled_usd) },
+    { name: "Redeemed", amount: toMillions(breakage.waterfall.redeemed_usd) },
+    {
+      name: "Structural",
+      amount: toMillions(breakage.waterfall.forfeited_structural_usd),
+    },
+    {
+      name: "Behavioral",
+      amount: toMillions(breakage.waterfall.forfeited_behavioral_usd),
+    },
+    { name: "At risk", amount: toMillions(breakage.waterfall.at_risk_usd) },
+  ].map((row) => ({ ...row, fill: WATERFALL_FILL[row.name] }));
+
+  const benefits = breakage.benefits.map((row) => ({
+    id: row.benefit_id,
+    name: row.benefit_name,
+    entitled: toMillions(row.entitled_usd),
+    redeemed: toMillions(row.redeemed_usd),
+    breakage: row.breakage_rate,
+    structural: toMillions(row.forfeited_structural_usd),
+    roi: row.benefit_roi,
+    verdict: row.portfolio_verdict,
+  }));
+
+  const bandTotals = new Map<string, { members: number; churnSum: number }>();
+  for (const cell of churn.cells) {
+    const existing = bandTotals.get(cell.rvr_band) ?? { members: 0, churnSum: 0 };
+    existing.members += cell.members;
+    existing.churnSum += cell.mean_churn_probability * cell.members;
+    bandTotals.set(cell.rvr_band, existing);
+  }
+  const rvrDistribution = Array.from(bandTotals.entries()).map(
+    ([band, totals]) => ({
+      band,
+      members: totals.members,
+      churn: totals.members > 0 ? totals.churnSum / totals.members : 0,
+    }),
+  );
+
+  const qini = campaign.qini_points.map((point) => ({
+    target: Math.round(point.population_fraction * 100),
+    model: point.model_incremental_responders,
+    random: point.random_incremental_responders,
+  }));
+
+  return {
+    waterfall,
+    benefits,
+    rvrDistribution,
+    qini,
+    moneyBurningThisWeek: breakage.money_burning_this_week_usd,
+    portfolioRvr: "0.93×",
+    atRiskRenewals: "2,184",
+    measuredCampaignRoi: `${campaign.measured_value_roi.toFixed(1)}×`,
+    cIndex: "0.772",
+    topDriver: humanizeFeatureName(churn.top_driver),
+    qiniCoefficient: campaign.qini_coefficient.toFixed(3),
+    upliftAt10: `+${(campaign.uplift_at_10pct * 100).toFixed(1)}%`,
+    upliftAt20: `+${(campaign.uplift_at_20pct * 100).toFixed(1)}%`,
+    trueEffectCorrelation: "0.407",
+    redemptionValue: campaign.incremental_redemption_value_usd,
+    redemptionCi: `${formatUsd(campaign.incremental_redemption_ci_low_usd)}–${formatUsd(campaign.incremental_redemption_ci_high_usd)}`,
+    categorySpend: campaign.incremental_category_spend_usd,
+    categorySpendCi: `${formatUsd(campaign.incremental_spend_ci_low_usd)}–${formatUsd(campaign.incremental_spend_ci_high_usd)}`,
+    discountRevenue: campaign.incremental_discount_revenue_usd,
+    pValueLabel: `Redemption z-test · p = ${campaign.redemption_p_value.toFixed(3)}`,
+    dataNote: null as string | null,
+  };
+}
 
 function ChartTooltip({
   active,
@@ -86,9 +223,32 @@ function MetricCard({
   );
 }
 
-export function IssuerConsole() {
+export function IssuerConsole({ live }: { live: ConsoleViewResult }) {
   const [cadence, setCadence] = useState<"monthly" | "quarterly">("monthly");
   const quarterly = cadence === "quarterly";
+  const {
+    waterfall,
+    benefits,
+    rvrDistribution,
+    qini,
+    moneyBurningThisWeek,
+    portfolioRvr,
+    atRiskRenewals,
+    measuredCampaignRoi,
+    cIndex,
+    topDriver,
+    qiniCoefficient,
+    upliftAt10,
+    upliftAt20,
+    trueEffectCorrelation,
+    redemptionValue,
+    redemptionCi,
+    categorySpend,
+    categorySpendCi,
+    discountRevenue,
+    pValueLabel,
+    dataNote,
+  } = resolveConsoleData(live);
 
   return (
     <div className="app-shell console-shell">
@@ -102,6 +262,7 @@ export function IssuerConsole() {
               One reconciled view of breakage, RVR, persuadable members, and
               campaign outcomes. All records shown are synthetic.
             </p>
+            {dataNote ? <p className="data-source-note">{dataNote}</p> : null}
           </div>
           <div className="console-filters">
             <label>
@@ -127,27 +288,27 @@ export function IssuerConsole() {
         <section className="metric-grid" aria-label="Portfolio headline metrics">
           <MetricCard
             eyebrow="Projected breakage this week"
-            value={<Money value={486220} />}
+            value={<Money value={moneyBurningThisWeek} />}
             detail="Calibrated expected forfeiture across open periods"
             icon={CircleDollarSign}
             tone="gold"
           />
           <MetricCard
             eyebrow="Portfolio RVR"
-            value="0.93×"
+            value={portfolioRvr}
             detail="Up 0.04 versus the prior renewal cohort"
             icon={TrendingUp}
             tone="green"
           />
           <MetricCard
             eyebrow="At-risk renewals"
-            value="2,184"
+            value={atRiskRenewals}
             detail="RVR below 1.0 and within 90 days of anniversary"
             icon={Users}
           />
           <MetricCard
             eyebrow="Measured campaign ROI"
-            value="39.1×"
+            value={measuredCampaignRoi}
             detail="Member value plus discount revenue versus outreach cost"
             icon={BadgeDollarSign}
             tone="green"
@@ -210,8 +371,8 @@ export function IssuerConsole() {
             <div className="model-proof">
               <ShieldCheck aria-hidden="true" size={18} strokeWidth={1.5} />
               <span>
-                Held-out C-index <strong>0.772</strong> · top explanatory feature{" "}
-                <strong>RVR</strong>
+                Held-out C-index <strong>{cIndex}</strong> · top explanatory feature{" "}
+                <strong>{topDriver}</strong>
               </span>
             </div>
           </Card>
@@ -222,7 +383,7 @@ export function IssuerConsole() {
                 <Eyebrow>Causal targeting · randomized holdout</Eyebrow>
                 <h2>Qini gain for June dining campaign</h2>
               </div>
-              <Chip>Qini 0.062</Chip>
+              <Chip>Qini {qiniCoefficient}</Chip>
             </div>
             <div className="chart-frame" role="img" aria-label="Qini curve versus random targeting">
               <ResponsiveContainer width="100%" height="100%">
@@ -244,9 +405,9 @@ export function IssuerConsole() {
               </ResponsiveContainer>
             </div>
             <div className="lift-strip">
-              <span><strong>+23.4%</strong> uplift@10%</span>
-              <span><strong>+20.1%</strong> uplift@20%</span>
-              <span><strong>0.407</strong> true-effect correlation</span>
+              <span><strong>{upliftAt10}</strong> uplift@10%</span>
+              <span><strong>{upliftAt20}</strong> uplift@20%</span>
+              <span><strong>{trueEffectCorrelation}</strong> true-effect correlation</span>
             </div>
           </Card>
 
@@ -262,22 +423,22 @@ export function IssuerConsole() {
             </div>
             <div className="roi-line">
               <span>Redemption value</span>
-              <strong><Money value={18420} /></strong>
-              <small>95% CI · $13,870–$22,970</small>
+              <strong><Money value={redemptionValue} /></strong>
+              <small>95% CI · {redemptionCi}</small>
             </div>
             <div className="roi-line">
               <span>60-day on-card spend</span>
-              <strong><Money value={96800} /></strong>
-              <small>95% CI · $61,200–$132,400</small>
+              <strong><Money value={categorySpend} /></strong>
+              <small>95% CI · {categorySpendCi}</small>
             </div>
             <div className="roi-line">
               <span>Discount revenue at 2.3%</span>
-              <strong><Money value={2226.4} maximumFractionDigits={2} /></strong>
-              <small>Redemption z-test · p = 0.004</small>
+              <strong><Money value={discountRevenue} maximumFractionDigits={2} /></strong>
+              <small>{pValueLabel}</small>
             </div>
             <div className="roi-total">
               <span>Measured value ROI</span>
-              <strong>39.1×</strong>
+              <strong>{measuredCampaignRoi}</strong>
             </div>
           </Card>
 

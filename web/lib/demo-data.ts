@@ -38,14 +38,23 @@ export type ProductFit = {
   alternativeRvr: number | null;
 };
 
-// Mirrors the `next_best_action` computed by nudge/value_fit.py's
-// assign_next_best_action() for this member's trailing RVR and churn band.
-// Reason strings are kept identical to that module's `reason` dict so the
-// two layers never drift.
+// Mirrors nudge/value_fit.py's `reason` dict verbatim so this layer and the
+// backend never drift, whether the action came from static demo data or a
+// live /v1/members/{id}/value-summary response.
+export const PRODUCT_FIT_REASON: Record<NextBestAction, string> = {
+  DOWNGRADE_SAVE:
+    "Observed benefit use does not currently justify this fee; offer a lower-fee card that better fits the member's own spending.",
+  UPGRADE_OFFER:
+    "The member realizes value across several capped categories and may benefit from a broader product.",
+  ENROLL_NOW:
+    "Enrollment friction is creating structural breakage; resolve that before sending a usage reminder.",
+  NUDGE:
+    "The card fit is sound and positive incremental outreach is the appropriate next action.",
+};
+
 export const productFit: ProductFit = {
   action: "NUDGE",
-  reason:
-    "The card fit is sound and positive incremental outreach is the appropriate next action.",
+  reason: PRODUCT_FIT_REASON.NUDGE,
   alternativeProduct: null,
   alternativeRvr: null,
 };

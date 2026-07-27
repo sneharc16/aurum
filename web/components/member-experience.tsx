@@ -5,9 +5,22 @@ import {
   BarChart3,
   ChevronDown,
   CircleDollarSign,
+  Gift,
+  Hotel,
+  MonitorPlay,
   ShieldCheck,
+  Utensils,
+  type LucideIcon,
 } from "lucide-react";
-import { benefits, member, productFit, protections, type Benefit } from "@/lib/demo-data";
+import {
+  benefits as demoBenefits,
+  member as demoMember,
+  productFit as demoProductFit,
+  protections as demoProtections,
+  PRODUCT_FIT_REASON,
+  type Benefit,
+} from "@/lib/demo-data";
+import type { MemberViewResult } from "@/lib/api-client";
 import {
   Card,
   Chip,
@@ -21,7 +34,120 @@ import { ValueFitCard } from "@/components/value-fit-card";
 
 type RedeemableBenefit = Pick<Benefit, "id" | "name" | "remaining">;
 
-export function MemberExperience() {
+type ResolvedNudge = {
+  title: string;
+  message: string;
+  incrementalValue: number;
+} | null;
+
+type ResolvedMemberData = {
+  member: typeof demoMember;
+  benefits: Benefit[];
+  protections: typeof demoProtections;
+  productFit: typeof demoProductFit;
+  nudge: ResolvedNudge;
+  dataNote: string | null;
+};
+
+function iconForBenefit(benefit: {
+  benefit_type: string;
+  benefit_name: string;
+  benefit_id: string;
+}): LucideIcon {
+  const key =
+    `${benefit.benefit_type} ${benefit.benefit_name} ${benefit.benefit_id}`.toLowerCase();
+  if (key.includes("dining") || key.includes("restaurant")) return Utensils;
+  if (key.includes("hotel") || key.includes("lounge") || key.includes("travel")) {
+    return Hotel;
+  }
+  if (
+    key.includes("digital") ||
+    key.includes("entertainment") ||
+    key.includes("streaming")
+  ) {
+    return MonitorPlay;
+  }
+  if (key.includes("protect")) return ShieldCheck;
+  return Gift;
+}
+
+function formatShortDate(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+const DEMO_NUDGE: ResolvedNudge = {
+  title: "A useful dining reminder, not another generic alert.",
+  message:
+    "The credit closes in 6 days. Estimated incremental redemption is +24%, while your notification load remains within the attention cap.",
+  incrementalValue: 37.48,
+};
+
+function resolveMemberData(live: MemberViewResult): ResolvedMemberData {
+  if (live.status !== "live") {
+    return {
+      member: demoMember,
+      benefits: demoBenefits,
+      protections: demoProtections,
+      productFit: demoProductFit,
+      nudge: DEMO_NUDGE,
+      dataNote:
+        live.status === "unreachable"
+          ? "Live API unreachable — showing offline demo data."
+          : null,
+    };
+  }
+
+  const { summary, unclaimed, nudge } = live.data;
+  return {
+    member: {
+      id: summary.member_id,
+      name: summary.display_name,
+      product: summary.product_name,
+      fee: summary.annual_fee_usd,
+      realized: summary.realized_value_usd,
+      unrealized: summary.unrealized_value_usd,
+      daysToAnniversary: summary.days_to_anniversary,
+    },
+    benefits: unclaimed.benefits.map((benefit) => ({
+      id: benefit.benefit_id,
+      name: benefit.benefit_name,
+      remaining: benefit.remaining_value_usd,
+      days: benefit.days_to_expiry,
+      pRedeem: benefit.p_redeem,
+      description: benefit.how_to_use,
+      Icon: iconForBenefit(benefit),
+    })),
+    protections: summary.protections.map((protection) => ({
+      name: protection.coverage_name,
+      value: protection.expected_value_usd,
+      coveredUntil: formatShortDate(protection.covered_until),
+    })),
+    productFit: {
+      action: summary.next_best_action,
+      reason: PRODUCT_FIT_REASON[summary.next_best_action],
+      alternativeProduct: null,
+      alternativeRvr: null,
+    },
+    nudge: nudge
+      ? {
+          title: nudge.title,
+          message: nudge.message,
+          incrementalValue: nudge.expected_incremental_value_usd,
+        }
+      : null,
+    dataNote: null,
+  };
+}
+
+export function MemberExperience({ live }: { live: MemberViewResult }) {
+  const { member, benefits, protections, productFit, nudge, dataNote } =
+    resolveMemberData(live);
+  const protectionsTotal = protections.reduce(
+    (sum, protection) => sum + protection.value,
+    0,
+  );
   const [protectionOpen, setProtectionOpen] = useState(false);
   const [realized, setRealized] = useState(member.realized);
   const [unrealizedValue, setUnrealizedValue] = useState(member.unrealized);
@@ -80,6 +206,7 @@ export function MemberExperience() {
           <div>
             <Eyebrow>Member value · as of June 30, 2026</Eyebrow>
             <h1>Good afternoon, {member.name}.</h1>
+            {dataNote ? <p className="data-source-note">{dataNote}</p> : null}
           </div>
           <p>
             Every benefit is visible here. Models prioritize only when we
@@ -203,8 +330,8 @@ export function MemberExperience() {
               <span>
                 <Eyebrow>Protection value</Eyebrow>
                 <span className="drawer-intro">
-                  Your purchases carry about <Money value={204} /> of embedded
-                  protection right now.
+                  Your purchases carry about <Money value={protectionsTotal} />{" "}
+                  of embedded protection right now.
                 </span>
               </span>
               <ChevronDown
@@ -233,19 +360,25 @@ export function MemberExperience() {
 
           <Card className="nudge-card">
             <Eyebrow>A tip made for you</Eyebrow>
-            <h3>A useful dining reminder, not another generic alert.</h3>
-            <p>
-              The credit closes in 6 days. Estimated incremental redemption is
-              +24%, while your notification load remains within the attention
-              cap.
-            </p>
-            <div className="incremental-line">
-              <CircleDollarSign aria-hidden="true" size={18} strokeWidth={1.5} />
-              <span>
-                <Money value={37.48} maximumFractionDigits={2} /> extra value
-                this could unlock
-              </span>
-            </div>
+            {nudge ? (
+              <>
+                <h3>{nudge.title}</h3>
+                <p>{nudge.message}</p>
+                <div className="incremental-line">
+                  <CircleDollarSign
+                    aria-hidden="true"
+                    size={18}
+                    strokeWidth={1.5}
+                  />
+                  <span>
+                    <Money value={nudge.incrementalValue} maximumFractionDigits={2} />{" "}
+                    extra value this could unlock
+                  </span>
+                </div>
+              </>
+            ) : (
+              <p>No proactive nudge is queued for you right now.</p>
+            )}
           </Card>
         </div>
 

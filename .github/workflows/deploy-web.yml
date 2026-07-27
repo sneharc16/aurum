@@ -6,7 +6,7 @@ name: deploy-web
 #   1. `npm i -g vercel && vercel login`
 #   2. From web/: `vercel link` — pick or create a Vercel project. This
 #      creates web/.vercel/project.json with orgId + projectId.
-#   3. `vercel env add VITE_API_BASE_URL production` — paste your
+#   3. `vercel env add AURUM_API_BASE_URL production` — paste your
 #      Cloud Run URL (e.g. https://aurum-api-abc123.a.run.app).
 #   4. Grab a token: https://vercel.com/account/tokens → create.
 #   5. Add three GitHub repo secrets:
