@@ -1,0 +1,71 @@
+name: eval-harness
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'eval/**'
+      - 'tests/test_eval*.py'
+      - 'pyproject.toml'
+      - '.github/workflows/eval.yml'
+  pull_request:
+    paths:
+      - 'eval/**'
+      - 'tests/test_eval*.py'
+      - 'pyproject.toml'
+  workflow_dispatch:
+
+concurrency:
+  group: eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "pandas>=2.0" "numpy<3" scikit-learn pyyaml pytest
+
+      - name: Run eval math primitive tests
+        run: |
+          python -m pytest tests/test_eval.py -v --tb=short
+
+  harness-smoke:
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "pandas>=2.0" "numpy<3" scikit-learn pyyaml pytest
+
+      - name: Smoke — runner must not crash when data is absent
+        run: |
+          python -m eval.run_all --reports /tmp/reports
+          test -f /tmp/reports/evaluation_report.md
+          test -f /tmp/reports/evaluation_report.json
+
+      - name: Upload smoke report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-smoke-report
+          path: /tmp/reports/
+          retention-days: 14

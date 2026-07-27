@@ -1,0 +1,64 @@
+# AURUM evaluation thresholds (spec §11).
+# Editing these edits the pass/fail bar of the harness. Keep in sync with the deck.
+paths:
+  data_root: data/demo
+  ground_truth_root: data/demo/ground_truth
+  models_root: models/demo
+  reports_root: reports
+  api_base_url: http://localhost:8080
+  showcase_member_id: M00000427
+
+# Task-1 & Task-2 accuracy: ledger vs simulator truth.
+ledger:
+  max_orphan_redemptions: 0
+  max_dollar_abs_error: 0.01              # cent-accurate
+  max_state_disagreement: 0               # every accrual row must land in the right state
+
+# M1 — redemption propensity (calibrated classifier).
+m1:
+  min_roc_auc: 0.85
+  min_pr_auc: 0.55
+  max_brier: 0.18
+  calibration_slope_range: [0.85, 1.15]   # isotonic-calibrated ⇒ ≈1.0
+  reliability_bins: 10
+
+# M2 — churn survival (XGBoost AFT primary, XGBClassifier fallback).
+m2:
+  min_c_index: 0.75
+  rvr_must_be_top_shap_feature: true
+  bootstrap_iters: 200
+
+# M3 — causal uplift (X-learner primary; T-learner + class-transformation baselines).
+m3:
+  min_qini_coefficient: 0.10
+  min_true_uplift_correlation: 0.30       # corr(τ̂, τ_true) on held-out wave
+  min_uplift_at_k: {k10: 0.08, k20: 0.06, k30: 0.05}
+  min_persuadable_recall_at_20pct: 0.55
+
+# Nudge decision engine — relevance and measurable ROI.
+nudge:
+  min_positive_uplift_send_ratio: 3.0     # ≥ 3× random targeting
+  incremental_alpha: 0.05                 # two-sided z-test on redemption
+  spend_halo_take_rate: 0.023             # η from §9.1
+
+# System — API SLA (spec §11 row 8).
+api:
+  p95_latency_ms: 150
+  endpoints:
+    - path: /v1/members/{id}/value-summary
+      needs_member: true
+    - path: /v1/members/{id}/unclaimed
+      needs_member: true
+    - path: /v1/members/{id}/nudges/next-best
+      needs_member: true
+    - path: /v1/portfolio/breakage
+      needs_member: false
+    - path: /v1/portfolio/churn-risk
+      needs_member: false
+  warmup_requests: 5
+  measurement_requests: 60
+
+# Responsible-AI fairness audit (§13 rule 8).
+fairness:
+  demographic_parity_range: [0.80, 1.25]
+  segments: [tenure_band, spend_tier, age_band]
