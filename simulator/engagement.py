@@ -158,7 +158,7 @@ def generate_engagement_activity(
     prior_treated: dict[str, list[pd.Timestamp]] = {}
     waves = config.months[-min(12, config.n_months) :]
 
-    for wave_number, month in enumerate(waves, start=1):
+    for _wave_number, month in enumerate(waves, start=1):
         wave_ts = month + pd.Timedelta(days=9, hours=15)
         candidates = updated.loc[
             (updated["period_start_ts"] <= wave_ts)

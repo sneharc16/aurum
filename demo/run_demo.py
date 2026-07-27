@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import logging
 import shutil
 import subprocess
@@ -243,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         asyncio.run(_run_live(cfg, out_dirs))
-    except ImportError as e:
+    except ImportError:
         print(
             "\nERROR: playwright not installed.\n"
             "Fix:  python -m pip install 'playwright>=1.44' && python -m playwright install chromium\n",
