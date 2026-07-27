@@ -60,18 +60,26 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: 'pip'
 
-      - name: Install project + test deps
+      - name: Install project with all extras
+        # Repo declares [ml], [api], [dev] extras (per README). Try to install
+        # everything at once; fall back progressively so a missing extra
+        # doesn't take down the whole job. Whatever succeeds, we then top up
+        # with an explicit list of common test-time deps to cover any tests
+        # that reach outside the declared extras.
         run: |
           python -m pip install --upgrade pip
-          # Install the repo itself (with any extras defined in pyproject.toml).
-          # If pyproject doesn't declare all deps, we fall back to a minimal
-          # set that covers the eval + demo modules we own.
-          if grep -q '\[project\.optional-dependencies\]' pyproject.toml 2>/dev/null; then
-            python -m pip install -e ".[dev]" || python -m pip install -e .
-          else
-            python -m pip install -e . || true
-          fi
-          python -m pip install pytest "pandas>=2.0" "numpy<3" scikit-learn pyyaml
+          python -m pip install -e ".[ml,api,dev]" \
+            || python -m pip install -e ".[api,dev]" \
+            || python -m pip install -e ".[dev]" \
+            || python -m pip install -e "." \
+            || true
+          # Explicit test-time backfill — safe to re-install and covers tests
+          # that import outside whatever extras made it in above.
+          python -m pip install \
+            pytest pytest-asyncio httpx \
+            pydantic fastapi uvicorn \
+            "pandas>=2.0" "numpy<3" scikit-learn xgboost \
+            pyyaml
 
       - name: Show installed versions
         run: python -m pip list
