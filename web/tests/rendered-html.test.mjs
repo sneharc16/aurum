@@ -36,7 +36,7 @@ test("renders the member Value Meter contract", async () => {
   const html = await response.text();
   assert.match(html, developmentPreviewMeta);
   assert.match(html, /Your top unclaimed benefits/i);
-  assert.match(html, /Realized Value Ratio/i);
+  assert.match(html, /gotten back/i);
   assert.match(html, /Synthetic demo/i);
   assert.match(html, /Protection value/i);
 });

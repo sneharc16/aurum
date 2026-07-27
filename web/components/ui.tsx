@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 
@@ -79,9 +80,22 @@ export function RingMeter({
   const progress = Math.min(rvr, 1);
   const dashOffset = circumference * (1 - progress);
   const recovered = rvr >= 1;
+  const [justCrossed, setJustCrossed] = useState(false);
+  const wasRecovered = useRef(recovered);
+
+  useEffect(() => {
+    if (recovered && !wasRecovered.current) {
+      setJustCrossed(true);
+      const timer = setTimeout(() => setJustCrossed(false), 300);
+      wasRecovered.current = recovered;
+      return () => clearTimeout(timer);
+    }
+    wasRecovered.current = recovered;
+  }, [recovered]);
+
   return (
     <div
-      className="ring-wrap"
+      className={`ring-wrap ${justCrossed ? "ring-pulse" : ""}`}
       role="img"
       aria-label={`${Math.round(rvr * 100)} percent fee recovery. ${realized.toLocaleString(
         "en-US",

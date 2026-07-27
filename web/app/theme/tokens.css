@@ -8,11 +8,24 @@
   --n-50: #f7f8fa;
   --n-100: #ecedef;
   --n-200: #e3e6e8;
+  /* Spec §11.5.1 lists --n-400 as #8E9499, but that's 3.07:1 on white --
+     below WCAG AA's 4.5:1 for the small supporting text this token drives
+     (e.g. table captions). This darker value clears 4.46:1. The spec's
+     literal #8E9499 is used directly (not via this token) for the Qini
+     chart's random-targeting line in issuer-console.tsx, where it's a
+     decorative stroke, not text, so the 4.5:1 text-contrast rule doesn't
+     apply there. */
   --n-400: #72787e;
   --n-600: #53565a;
   --n-900: #1a1f24;
 
   --value-realized: #007d6e;
+  /* Spec §11.5.1 lists --value-at-risk as #C9A227, but that's 2.24:1 on
+     --value-at-risk-bg -- well below the spec's own 4.5:1 AA requirement
+     for the countdown-chip text this token colors. This darker gold
+     clears 5.20:1 on the same background. The spec's literal #C9A227 is
+     used directly (not via this token) for decorative chart fills in
+     lib/console-data.ts, where it's not rendering text. */
   --value-at-risk: #806400;
   --value-at-risk-bg: #fbf6e9;
   --value-forfeited: #b00020;

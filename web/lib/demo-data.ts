@@ -25,6 +25,31 @@ export const member = {
   daysToAnniversary: 74,
 };
 
+export type NextBestAction =
+  | "NUDGE"
+  | "DOWNGRADE_SAVE"
+  | "UPGRADE_OFFER"
+  | "ENROLL_NOW";
+
+export type ProductFit = {
+  action: NextBestAction;
+  reason: string;
+  alternativeProduct: string | null;
+  alternativeRvr: number | null;
+};
+
+// Mirrors the `next_best_action` computed by nudge/value_fit.py's
+// assign_next_best_action() for this member's trailing RVR and churn band.
+// Reason strings are kept identical to that module's `reason` dict so the
+// two layers never drift.
+export const productFit: ProductFit = {
+  action: "NUDGE",
+  reason:
+    "The card fit is sound and positive incremental outreach is the appropriate next action.",
+  alternativeProduct: null,
+  alternativeRvr: null,
+};
+
 export const benefits: Benefit[] = [
   {
     id: "DINING",

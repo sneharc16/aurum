@@ -126,7 +126,7 @@ export function IssuerConsole() {
 
         <section className="metric-grid" aria-label="Portfolio headline metrics">
           <MetricCard
-            eyebrow="Money burning this week"
+            eyebrow="Projected breakage this week"
             value={<Money value={486220} />}
             detail="Calibrated expected forfeiture across open periods"
             icon={CircleDollarSign}

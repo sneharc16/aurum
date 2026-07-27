@@ -3,7 +3,7 @@ export const waterfall = [
   { name: "Redeemed", amount: 7.91, fill: "#007D6E" },
   { name: "Structural", amount: 1.18, fill: "#B00020" },
   { name: "Behavioral", amount: 2.64, fill: "#C9A227" },
-  { name: "At risk", amount: 1.11, fill: "#006FCF" },
+  { name: "At risk", amount: 1.11, fill: "#C9A227" },
 ];
 
 export const rvrDistribution = [

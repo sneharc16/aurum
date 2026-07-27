@@ -193,7 +193,7 @@ a {
   margin-bottom: var(--space-8);
   background:
     radial-gradient(circle at 7% 20%, rgba(84, 164, 229, 0.42), transparent 31%),
-    linear-gradient(135deg, var(--aurum-deep), #003c82 64%, var(--aurum-blue));
+    linear-gradient(135deg, var(--aurum-deep), #003c82 64%, #0058a6);
   color: var(--n-0);
   grid-template-columns: minmax(280px, 0.9fr) minmax(300px, 1.1fr);
 }
@@ -286,7 +286,7 @@ a {
 }
 
 .ring-value {
-  stroke: #5fb4f5;
+  stroke: var(--aurum-blue);
   stroke-linecap: round;
   transition:
     stroke-dashoffset 900ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -294,7 +294,23 @@ a {
 }
 
 .ring-value.is-recovered {
-  stroke: #4ecab9;
+  stroke: var(--value-realized);
+}
+
+@keyframes ring-pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.035);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.ring-wrap.ring-pulse {
+  animation: ring-pulse 300ms ease-out;
 }
 
 .ring-center {
@@ -325,8 +341,8 @@ a {
   height: 11px;
   border: 2px solid var(--n-0);
   border-radius: 50%;
-  background: #d7b944;
-  box-shadow: 0 0 0 4px rgba(215, 185, 68, 0.18);
+  background: var(--value-at-risk);
+  box-shadow: 0 0 0 4px rgba(128, 100, 0, 0.18);
   transform: translate(74px, -77px);
 }
 
@@ -357,6 +373,17 @@ a {
   gap: var(--space-3);
 }
 
+.empty-state {
+  margin: 0;
+  padding: var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--n-50);
+  color: var(--n-600);
+  font-size: var(--body);
+  text-align: center;
+}
+
 .benefit-card {
   display: grid;
   min-height: 92px;
@@ -372,6 +399,57 @@ a {
 .benefit-card:hover {
   box-shadow: var(--shadow-raised);
   transform: translateY(-1px);
+}
+
+@keyframes redeem-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(0, 111, 207, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 111, 207, 0);
+  }
+}
+
+.benefit-card-flash {
+  animation: redeem-flash 250ms ease-out;
+}
+
+@keyframes hero-value-pulse {
+  0% {
+    color: #8fd4c1;
+    transform: scale(1.08);
+  }
+  100% {
+    color: inherit;
+    transform: scale(1);
+  }
+}
+
+.hero-stat-flash strong {
+  animation: hero-value-pulse 250ms ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.redeem-toast {
+  margin-bottom: var(--space-4);
+  padding: 10px 14px;
+  border: 1px solid #bdd9f0;
+  border-radius: 8px;
+  background: var(--aurum-sky);
+  color: var(--aurum-deep);
+  font-size: var(--small);
+  font-weight: 600;
+  animation: toast-in 220ms ease-out;
 }
 
 .benefit-icon {
@@ -539,6 +617,46 @@ a {
   color: var(--value-realized);
   font-size: var(--small);
   font-weight: 700;
+}
+
+.fit-card {
+  margin-top: var(--space-6);
+  padding: var(--space-6);
+}
+
+.fit-card-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.fit-card-heading h3 {
+  margin: 0;
+  color: var(--aurum-deep);
+  font-size: 1.05rem;
+}
+
+.fit-card > p {
+  margin: 8px 0 0;
+  color: var(--n-600);
+  font-size: var(--small);
+}
+
+.fit-card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--n-600);
+  font-size: var(--small);
+}
+
+.fit-card-row strong {
+  color: var(--n-900);
 }
 
 .simulator-strip {
@@ -1131,6 +1249,21 @@ td small {
 .action-chip {
   background: var(--aurum-sky);
   color: var(--aurum-deep);
+}
+
+.action-chip.nudge {
+  background: #e5f3f0;
+  color: #00685b;
+}
+
+.action-chip.downgrade-save {
+  background: var(--value-at-risk-bg);
+  color: var(--value-at-risk);
+}
+
+.action-chip.enroll-now {
+  background: #f9e9ec;
+  color: var(--value-forfeited);
 }
 
 .console-footer {
