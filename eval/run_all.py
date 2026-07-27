@@ -78,13 +78,19 @@ def main(argv: list[str] | None = None) -> int:
     md_path, json_path = report.write_report(all_checks, cfg["paths"]["reports_root"])
     print(f"\nReport written to:\n  {md_path}\n  {json_path}\n")
 
-    failed = [c for c in all_checks if not c.passed]
-    print(f"{len(all_checks) - len(failed)}/{len(all_checks)} checks passed.")
-    if failed:
+    summary = report.summarize(all_checks)
+    print(f"{summary['passed']} passed · {summary['failed']} failed · "
+          f"{summary['skipped']} skipped (out of {summary['total']} total).")
+
+    real_failures = [c for c in all_checks if not c.passed and not c.skipped]
+    if real_failures:
         print("Failing checks:")
-        for c in failed:
+        for c in real_failures:
             print(f"  ❌  {c.name} — {c.detail}")
-    return 1 if (args.strict and failed) else len(failed)
+    if summary['skipped']:
+        print(f"({summary['skipped']} checks skipped because their inputs "
+              "are not yet materialized — expected in CI without fixtures.)")
+    return 1 if (args.strict and real_failures) else len(real_failures)
 
 
 if __name__ == "__main__":

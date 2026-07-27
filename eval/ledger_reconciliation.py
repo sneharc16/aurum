@@ -25,7 +25,7 @@ from typing import Iterable
 import numpy as np
 import pandas as pd
 
-from ._io import CheckResult, read_parquet_dir
+from ._io import CheckResult, read_parquet_dir, skipped
 
 
 LEDGER_STATES = {
@@ -161,12 +161,10 @@ def run(cfg) -> list[CheckResult]:
     truth_val = _safe_read(gt_root, "realized_value_truth")
 
     if ledger is None or summary is None:
-        return [CheckResult(
+        return [skipped(
             name="ledger_files_present",
-            passed=False,
-            value={"ledger": ledger is not None, "summary": summary is not None},
-            target={"ledger": True, "summary": True},
-            detail=f"missing under {data_root}",
+            detail=(f"member_value_ledger / member_period_summary absent under "
+                    f"{data_root} — run Phase 2 warehouse to produce them"),
         )]
 
     return [

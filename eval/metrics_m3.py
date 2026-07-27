@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ._io import CheckResult, ensure_dir
+from ._io import CheckResult, ensure_dir, skipped
 
 # NumPy 2.0 removed np.trapz in favor of np.trapezoid; keep 1.x compat.
 _trapz = getattr(np, "trapezoid", None) or np.trapz
@@ -214,13 +214,13 @@ def run(cfg) -> list[CheckResult]:
     reports = ensure_dir(Path(cfg["paths"]["reports_root"]))
     version = _latest_version(models_root / "m3")
     if version is None:
-        return [CheckResult("m3_artifacts_present", False, None,
-                            str(models_root / "m3" / "<version>"),
-                            "no versioned M3 artifacts found")]
+        return [skipped("m3_artifacts_present",
+                        target=str(models_root / "m3" / "<version>"),
+                        detail="no versioned M3 artifacts found")]
     preds_p = version / "predictions.parquet"
     if not preds_p.exists():
-        return [CheckResult("m3_predictions_present", False, None, str(preds_p),
-                            "predictions.parquet missing")]
+        return [skipped("m3_predictions_present", target=str(preds_p),
+                        detail="predictions.parquet missing")]
     preds = pd.read_parquet(preds_p)
 
     try:

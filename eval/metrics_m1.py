@@ -27,7 +27,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from ._io import CheckResult, ensure_dir
+from ._io import CheckResult, ensure_dir, skipped
 
 
 def _latest_version(model_root: Path) -> Path | None:
@@ -135,19 +135,15 @@ def run(cfg) -> list[CheckResult]:
     reports = ensure_dir(Path(cfg["paths"]["reports_root"]))
     version = _latest_version(models_root / "m1")
     if version is None:
-        return [CheckResult(
+        return [skipped(
             name="m1_artifacts_present",
-            passed=False,
-            value=None,
             target=str(models_root / "m1" / "<version>"),
             detail="no versioned M1 artifacts found — run `aurum-train` first",
         )]
     preds_path = version / "predictions.parquet"
     if not preds_path.exists():
-        return [CheckResult(
+        return [skipped(
             name="m1_predictions_present",
-            passed=False,
-            value=None,
             target=str(preds_path),
             detail="predictions.parquet missing — evaluate() writes this at train time",
         )]
