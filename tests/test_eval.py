@@ -12,7 +12,12 @@ import pytest
 from eval.metrics_m1 import calibration_slope, reliability
 from eval.metrics_m2 import harrell_c_index
 from eval.metrics_m3 import qini_coefficient, qini_curve, uplift_at_k
-from eval.nudge_evaluation import two_prop_z, welch_ci
+from eval.nudge_evaluation import (
+    baseline_comparison_check,
+    expected_incremental_redemptions,
+    two_prop_z,
+    welch_ci,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -141,3 +146,75 @@ def test_welch_ci_covers_true_mean_diff():
     diff, se, lo, hi = welch_ci(x, y)
     assert 1.5 < diff < 2.5, diff
     assert lo < 2.0 < hi
+
+
+# ---------------------------------------------------------------------------
+# Baseline comparison — targeting vs. random vs. no outreach
+# ---------------------------------------------------------------------------
+
+def test_expected_incremental_redemptions_scales_linearly():
+    assert expected_incremental_redemptions(0.1, 100) == pytest.approx(10.0)
+    assert expected_incremental_redemptions(0.0, 500) == 0.0
+    assert expected_incremental_redemptions(-0.05, 200) == pytest.approx(-10.0)
+
+
+def _baseline_fixture():
+    """20 sent, 20 holdout members; sent members skew toward higher tau_true
+    so targeted-oracle should exceed random-oracle."""
+    n = 40
+    member_id = [f"M{i:03d}" for i in range(n)]
+    benefit_id = ["DINING"] * n
+    was_sent = [True] * 20 + [False] * 20
+    in_holdout = [False] * 20 + [True] * 20
+    redeemed = [1] * 12 + [0] * 8 + [1] * 6 + [0] * 14  # 12/20 sent, 6/20 holdout
+    spend = [50.0] * 20 + [40.0] * 20
+    queue = pd.DataFrame({
+        "member_id": member_id,
+        "benefit_id": benefit_id,
+        "was_sent": was_sent,
+        "in_holdout": in_holdout,
+        "redeemed_within_14d": redeemed,
+        "category_spend_60d_usd": spend,
+    })
+    tau_true = [0.30] * 20 + [0.05] * 20  # sent members are the true persuadables
+    truth = pd.DataFrame({
+        "member_id": member_id,
+        "benefit_id": benefit_id,
+        "tau_true": tau_true,
+    })
+    return queue, truth
+
+
+def test_baseline_comparison_check_skips_without_truth(tmp_path):
+    queue, _ = _baseline_fixture()
+    result = baseline_comparison_check(queue, None, tmp_path)
+    assert result.skipped is True
+    assert not (tmp_path / "nudge_baseline_comparison.csv").exists()
+
+
+def test_baseline_comparison_check_writes_csv(tmp_path):
+    queue, truth = _baseline_fixture()
+    result = baseline_comparison_check(queue, truth, tmp_path)
+    assert result.passed is True
+    assert result.skipped is False
+
+    csv_path = tmp_path / "nudge_baseline_comparison.csv"
+    assert csv_path.exists()
+    frame = pd.read_csv(csv_path)
+    assert list(frame["regime"]) == [
+        "no_outreach",
+        "random_targeting_oracle",
+        "causal_targeting_oracle",
+        "causal_targeting_measured",
+    ]
+    assert frame.loc[frame["regime"] == "no_outreach", "incremental_redemptions"].iloc[0] == 0.0
+
+    targeted_oracle = frame.loc[
+        frame["regime"] == "causal_targeting_oracle", "incremental_redemptions"
+    ].iloc[0]
+    random_oracle = frame.loc[
+        frame["regime"] == "random_targeting_oracle", "incremental_redemptions"
+    ].iloc[0]
+    assert targeted_oracle > random_oracle, (
+        "targeting the true persuadables should beat a random send of the same volume"
+    )

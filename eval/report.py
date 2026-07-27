@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 from typing import Iterable
 
+import pandas as pd
+
 from ._io import CheckResult, ensure_dir
 
 
@@ -20,7 +22,40 @@ def _badge(c: CheckResult) -> str:
     return "✅" if c.passed else "❌"
 
 
-def render_markdown(checks: Iterable[CheckResult]) -> str:
+def _render_baseline_comparison(baseline_csv: Path) -> list[str]:
+    """Human-readable table for judges/stakeholders: targeting vs. baselines.
+
+    Reads the CSV `nudge_evaluation.baseline_comparison_check` writes.
+    Returns an empty list if the artifact isn't there yet — nudge/Phase 5
+    outputs may not be materialized in every run.
+    """
+    if not baseline_csv.exists():
+        return []
+    frame = pd.read_csv(baseline_csv)
+    lines = [
+        "## Nudge targeting vs. baseline regimes",
+        "",
+        "How much of the measured campaign ROI comes from *choosing who to "
+        "contact*, not just contacting people. Only the `causal_targeting_measured` "
+        "row is production-observable; the others are evaluation-only "
+        "simulator-oracle estimates shown for context.",
+        "",
+        "| Regime | Basis | Members reached | Incremental redemptions | Notes |",
+        "| --- | --- | ---: | ---: | --- |",
+    ]
+    for _, row in frame.iterrows():
+        basis = "simulator-oracle" if row["is_simulator_oracle"] else "measured"
+        lines.append(
+            f"| `{row['regime']}` | {basis} | {int(row['n_targeted'])} | "
+            f"{row['incremental_redemptions']:.1f} | {row['notes']} |"
+        )
+    lines.append("")
+    return lines
+
+
+def render_markdown(
+    checks: Iterable[CheckResult], baseline_csv: Path | None = None
+) -> str:
     checks = list(checks)
     total = len(checks)
     passed = sum(1 for c in checks if c.passed and not c.skipped)
@@ -47,6 +82,8 @@ def render_markdown(checks: Iterable[CheckResult]) -> str:
         v = _short(c.value); t = _short(c.target); d = c.detail.replace("|", "\\|")
         lines.append(f"| `{c.name}` | {_badge(c)} | {v} | {t} | {d} |")
     lines.append("")
+    if baseline_csv is not None:
+        lines.extend(_render_baseline_comparison(baseline_csv))
     arts: set[str] = set()
     for c in checks:
         arts.update(c.artifacts)
@@ -80,12 +117,18 @@ def summarize(checks: Iterable[CheckResult]) -> dict:
     }
 
 
-def write_report(checks: Iterable[CheckResult], out_dir: str | Path) -> tuple[Path, Path]:
+def write_report(
+    checks: Iterable[CheckResult],
+    out_dir: str | Path,
+    baseline_csv: Path | None = None,
+) -> tuple[Path, Path]:
     checks = list(checks)
     out = ensure_dir(out_dir)
     md_path = out / "evaluation_report.md"
     json_path = out / "evaluation_report.json"
-    md_path.write_text(render_markdown(checks), encoding="utf-8")
+    if baseline_csv is None:
+        baseline_csv = out / "nudge_baseline_comparison.csv"
+    md_path.write_text(render_markdown(checks, baseline_csv), encoding="utf-8")
     with json_path.open("w", encoding="utf-8") as fh:
         json.dump({
             "summary": summarize(checks),

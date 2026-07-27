@@ -98,6 +98,132 @@ def relevance_check(queue: pd.DataFrame, truth: pd.DataFrame, cfg_nudge: dict) -
     )
 
 
+def expected_incremental_redemptions(mean_tau: float, n_targeted: int) -> float:
+    """Oracle expectation only: mean treatment effect x volume.
+
+    Never computable in production — mean_tau comes from simulator-only
+    ground truth. Used solely to contextualize measured ROI against
+    reference regimes that were never actually run as real campaigns.
+    """
+    return float(mean_tau) * int(n_targeted)
+
+
+def baseline_comparison_check(
+    queue: pd.DataFrame,
+    truth: pd.DataFrame | None,
+    out_dir: Path,
+) -> CheckResult:
+    """Contrast measured campaign ROI against two reference regimes.
+
+    Three of the four rows written are for stakeholder context only:
+
+      * no_outreach              — zero incremental by definition.
+      * random_targeting_oracle  — what an undifferentiated send of the
+        same volume would have yielded in expectation, using simulator
+        ground-truth tau_true. Evaluation-only; a real random-targeting
+        campaign was never run.
+      * causal_targeting_oracle  — the same oracle expectation applied to
+        the members this campaign actually selected, to sanity-check that
+        targeting beat random on the metric random is being judged by.
+      * causal_targeting_measured — the only production-observable row:
+        the two-proportion z-test on sent vs. ghost-holdout redemption,
+        identical math to measurable_uplift_check.
+    """
+    if truth is None or truth.empty:
+        return skipped(
+            "nudge_baseline_comparison",
+            target=None,
+            detail="uplift ground truth missing — skipped",
+        )
+
+    sent = queue[(queue["was_sent"].astype(bool)) & (~queue["in_holdout"].astype(bool))]
+    hold = queue[queue["in_holdout"].astype(bool)]
+    if sent.empty or hold.empty:
+        return CheckResult(
+            name="nudge_baseline_comparison",
+            passed=False,
+            value=None,
+            target=None,
+            detail="no measurable arms in nudge_queue",
+        )
+
+    n_sent = int(len(sent))
+    joined = queue.merge(
+        truth[["member_id", "benefit_id", "tau_true"]],
+        on=["member_id", "benefit_id"],
+        how="left",
+    )
+    population_mean_tau = float(joined["tau_true"].mean())
+    sent_truth = joined.loc[
+        joined["was_sent"].astype(bool) & ~joined["in_holdout"].astype(bool)
+    ]
+    targeted_mean_tau = (
+        float(sent_truth["tau_true"].mean()) if not sent_truth.empty else float("nan")
+    )
+
+    x1 = int(sent["redeemed_within_14d"].sum())
+    x2 = int(hold["redeemed_within_14d"].sum())
+    n2 = int(len(hold))
+    diff, _, _, _ = two_prop_z(x1, n_sent, x2, n2)
+    measured_incremental_redemptions = diff * n_sent
+
+    random_expected = expected_incremental_redemptions(population_mean_tau, n_sent)
+    targeted_oracle_expected = expected_incremental_redemptions(targeted_mean_tau, n_sent)
+
+    rows = [
+        {
+            "regime": "no_outreach",
+            "is_simulator_oracle": False,
+            "n_targeted": 0,
+            "incremental_redemptions": 0.0,
+            "notes": "Zero by definition.",
+        },
+        {
+            "regime": "random_targeting_oracle",
+            "is_simulator_oracle": True,
+            "n_targeted": n_sent,
+            "incremental_redemptions": random_expected,
+            "notes": (
+                "Evaluation-only: simulator ground-truth tau_true, "
+                "never available in production."
+            ),
+        },
+        {
+            "regime": "causal_targeting_oracle",
+            "is_simulator_oracle": True,
+            "n_targeted": n_sent,
+            "incremental_redemptions": targeted_oracle_expected,
+            "notes": "Evaluation-only oracle check that targeting selected genuinely persuadable members.",
+        },
+        {
+            "regime": "causal_targeting_measured",
+            "is_simulator_oracle": False,
+            "n_targeted": n_sent,
+            "incremental_redemptions": measured_incremental_redemptions,
+            "notes": "Two-proportion z-test, sent vs. ghost-holdout — the only production-observable row.",
+        },
+    ]
+    frame = pd.DataFrame(rows)
+    ensure_dir(out_dir)
+    frame.to_csv(out_dir / "nudge_baseline_comparison.csv", index=False)
+
+    return CheckResult(
+        name="nudge_baseline_comparison",
+        passed=True,
+        value={
+            "random_targeting_oracle": random_expected,
+            "causal_targeting_oracle": targeted_oracle_expected,
+            "causal_targeting_measured": measured_incremental_redemptions,
+        },
+        target=None,
+        detail=(
+            f"random={random_expected:.1f}, targeted_oracle={targeted_oracle_expected:.1f}, "
+            f"measured={measured_incremental_redemptions:.1f} incremental redemptions"
+        ),
+        artifacts=["reports/nudge_baseline_comparison.csv"],
+    )
+
+
 def measurable_uplift_check(queue: pd.DataFrame, cfg_nudge: dict, out_dir: Path) -> list[CheckResult]:
     """Compare sent vs ghost-holdout on redemption and 60d category spend."""
     if "in_holdout" not in queue.columns or "was_sent" not in queue.columns:
@@ -183,4 +309,5 @@ def run(cfg) -> list[CheckResult]:
 
     out = [relevance_check(queue, truth, cfg["nudge"])]
     out.extend(measurable_uplift_check(queue, cfg["nudge"], reports))
+    out.append(baseline_comparison_check(queue, truth, reports))
     return out

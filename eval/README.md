@@ -28,6 +28,7 @@ Outputs land under `reports/`:
 | `m2_metrics.csv` | `metrics_m2.py` |
 | `m3_qini_curve.csv` | `metrics_m3.py` |
 | `nudge_holdout_roi.csv` | `nudge_evaluation.py` |
+| `nudge_baseline_comparison.csv` | `nudge_evaluation.py` |
 | `api_latency.csv` | `api_latency.py` |
 | `fairness_audit.csv` | `fairness.py` |
 
@@ -39,7 +40,7 @@ Outputs land under `reports/`:
 | `metrics_m1` | §11 row 3, §7 | Calibrated redemption propensity: AUC ≥ 0.85, calibration slope ≈ 1. |
 | `metrics_m2` | §11 row 4, §8.1 | Harrell C ≥ 0.75; RVR is the top SHAP feature. |
 | `metrics_m3` | §11 row 5, §8.2 | Qini coeff ≥ 0.10; τ̂ correlates with simulator ground truth. |
-| `nudge_evaluation` | §11 rows 6–7, §9.4 | Sent nudges land on true persuadables ≥ 3× baseline; holdout Δ significant. |
+| `nudge_evaluation` | §11 rows 6–7, §9.4 | Sent nudges land on true persuadables ≥ 3× baseline; holdout Δ significant. Also renders a stakeholder-facing "no outreach vs. random targeting vs. causal targeting" comparison (`nudge_baseline_comparison.csv`) — only the causal-targeting-measured row is production-observable; the random/oracle rows are evaluation-only simulator-truth estimates, never available in production, matching the trial-observable-vs-oracle distinction already drawn for M3 in `docs/models.md`. |
 | `api_latency` | §11 row 8, §10.1 | p95 latency ≤ 150 ms on serving-table endpoints. |
 | `fairness` | §13 rule 8 | Send / suppression / NBA-routing parity ratios within [0.80, 1.25]. |
 
@@ -81,3 +82,6 @@ Tests are self-contained (synthetic fixtures) and prove:
 * Qini > 0.10 when the model ranks true persuadables first, ≈0 on random
 * Reliability slope ≈1 on calibrated predictions, <1 on overconfident
 * two-prop z + Welch CI correctness
+* baseline comparison skips cleanly without uplift ground truth, and
+  otherwise writes a 4-row regime table where targeting genuinely
+  persuadable members beats a same-volume random send
