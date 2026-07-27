@@ -17,7 +17,7 @@ Cloud provider account setup you only ever do once.
 3. [Deploy the web app to Vercel](#deploy-the-web-app-to-vercel)
 4. [Wire them together](#wire-them-together)
 5. [Enable auto-deploy via GitHub Actions](#enable-auto-deploy-via-github-actions)
-6. [Alternative: Render for the API](#alternative-render-for-the-api)
+6. [Alternative: Render for both services](#alternative-render-for-both-services)
 7. [Environment variables reference](#environment-variables-reference)
 8. [Troubleshooting](#troubleshooting)
 
@@ -271,23 +271,39 @@ Push to main → deploy-web.yml fires → Vercel URL updates in ~2 minutes.
 
 ---
 
-## Alternative: Render for the API
+## Alternative: Render for both services
 
-If GCP setup is more than you want to do right now, use Render instead —
-the API deploys with a single dashboard click.
+If GCP/Vercel setup is more than you want to do right now, `render.yaml`
+at the repo root deploys **both** the API and the web app from a single
+Blueprint — no service accounts, no Artifact Registry, no Vercel account.
 
-1. Push `deploy/api/render.yaml` to main (already included).
+1. `render.yaml` is already on `main`.
 2. Go to https://dashboard.render.com → **New** → **Blueprint** →
    connect your GitHub → pick `sneharc16/aurum` → **Apply**.
-3. Render reads `render.yaml`, builds from your `Dockerfile`, deploys.
+3. Render creates two services in one pass:
+   - `aurum-api` — builds from `Dockerfile`, same as the Cloud Run path.
+   - `aurum-web` — builds with `npm ci && npx vinext build` (bypassing
+     `scripts/build-verified.sh`, which assumes GNU `timeout` and packages
+     an OpenAI-Sites-specific hosting manifest that doesn't apply here),
+     and serves with `npm run start` (`vinext start`, which honors Render's
+     `PORT` env var natively).
+4. Each service gets its own `https://<name>-<hash>.onrender.com` URL,
+   visible in the dashboard once the build finishes.
 
-The Cloud Run and Render deploys are **not mutually exclusive** — you
-can run both. The web app just needs `VITE_API_BASE_URL` pointing at
-whichever one you want to be the source of truth.
+The Cloud Run+Vercel path and the Render path are **not mutually
+exclusive** — you can run both. Note that today the web app renders
+static synthetic demo data (`web/lib/demo-data.ts`) rather than calling
+the API at runtime — same as the existing Vercel deploy — so the two
+Render services come up independently viewable but not yet wired
+together. If the frontend is later updated to call the API, set
+`VITE_API_BASE_URL` on `aurum-web` to the `aurum-api` service's URL from
+the dashboard.
 
-Trade-off: Render's free tier sleeps after 15 min idle (first request
-takes ~30s to wake). Cloud Run's scale-to-zero is faster (~2s cold
-start). For a hackathon demo, either is fine.
+Trade-off: Render's free tier (used here for `aurum-web`) sleeps after
+15 min idle (first request takes ~30s to wake). `aurum-api` is on the
+`starter` plan since xgboost needs more memory than the free tier gives.
+Cloud Run's scale-to-zero is faster (~2s cold start). For a hackathon
+demo, either is fine.
 
 ---
 

@@ -1,0 +1,75 @@
+# AURUM · Render Blueprint — deploys both the API and the web app.
+#
+# Render Blueprints look for `render.yaml` at the repository root, so this
+# supersedes the API-only version that used to live at
+# `deploy/api/render.yaml`. Internal paths (`dockerfilePath`, `dockerContext`,
+# `rootDir`) are all root-relative, matching Render's own convention.
+#
+# To use:
+#   1. This file is already on `main`.
+#   2. In the Render dashboard → New → Blueprint → connect your GitHub →
+#      pick `sneharc16/aurum` → Apply. Render reads this file and creates
+#      both services in one pass.
+#   3. Watch the two build logs (`aurum-api`, `aurum-web`) in the dashboard.
+#
+# CLI alternative: install the `render` CLI, then `render blueprint launch`.
+#
+# These two services are NOT wired together yet: the web app currently
+# renders static synthetic demo data (see web/lib/demo-data.ts) rather than
+# calling the API at runtime, the same as the existing Vercel deploy path.
+# If/when the frontend is updated to call the API, set `VITE_API_BASE_URL`
+# on aurum-web to the aurum-api service's `.onrender.com` URL from the
+# dashboard, matching docs/DEPLOY.md's Vercel wiring instructions.
+
+services:
+  - type: web
+    name: aurum-api
+    runtime: docker
+    plan: starter                    # $7/mo; free tier is too small for xgboost
+    region: oregon                   # or 'frankfurt' / 'singapore' — pick closest
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /docs
+    envVars:
+      - key: ENV
+        value: production
+      - key: PORT
+        value: '8080'
+      - key: WEB_CONCURRENCY
+        value: '2'
+      # Use synthetic repository mode by default so we don't need BigQuery
+      # credentials to have a working deploy. Flip to 'bigquery' + set
+      # GCP_SERVICE_ACCOUNT_JSON to switch to real data.
+      - key: AURUM_REPOSITORY_MODE
+        value: synthetic
+    autoDeploy: true
+    numInstances: 1
+    scaling:
+      minInstances: 1
+      maxInstances: 3
+      targetCPUPercent: 65
+
+  - type: web
+    name: aurum-web
+    runtime: node
+    plan: free                       # pre-rendered pages, no ML workload — free tier is enough
+    region: oregon                   # match the API service's region
+    rootDir: web
+    # Bypasses scripts/build-verified.sh on purpose: that wrapper requires
+    # GNU `timeout` and packages an OpenAI-Sites-specific hosting manifest
+    # into dist/, neither of which apply on Render. Calling vinext directly
+    # is the same build step, verified to work standalone.
+    buildCommand: npm ci && npx vinext build
+    startCommand: npm run start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
+    autoDeploy: true
+
+# Optional: pair a Postgres if you want persistence layer without BigQuery.
+# databases:
+#   - name: aurum-pg
+#     plan: starter
+#     databaseName: aurum
+#     user: aurum
