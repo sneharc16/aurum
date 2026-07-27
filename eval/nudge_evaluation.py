@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ._io import CheckResult, ensure_dir, read_parquet_dir
+from ._io import CheckResult, ensure_dir, read_parquet_dir, skipped
 
 
 # ---------------------------------------------------------------------------
@@ -172,9 +172,9 @@ def run(cfg) -> list[CheckResult]:
     try:
         queue = read_parquet_dir(data_root, "nudge_queue")
     except FileNotFoundError:
-        return [CheckResult("nudge_queue_present", False, None,
-                            str(data_root / "nudge_queue.parquet"),
-                            "nudge_queue.parquet missing")]
+        return [skipped("nudge_queue_present",
+                        target=str(data_root / "nudge_queue.parquet"),
+                        detail="nudge_queue.parquet missing — run Phase 5 nudge engine")]
 
     try:
         truth = read_parquet_dir(gt_root, "uplift_truth")

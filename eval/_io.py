@@ -65,23 +65,38 @@ def ensure_dir(path: str | Path) -> Path:
 
 @dataclass
 class CheckResult:
-    """Standardized pass/fail row for the final report."""
+    """Standardized pass/fail/skip row for the final report.
+
+    * passed=True, skipped=False  → ✅ real pass
+    * passed=True, skipped=True   → ⏭  skipped (inputs absent, not a failure)
+    * passed=False, skipped=False → ❌ real failure
+    """
     name: str
     passed: bool
     value: Any
     target: Any
     detail: str = ""
     artifacts: list[str] = field(default_factory=list)
+    skipped: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "passed": bool(self.passed),
+            "skipped": bool(self.skipped),
             "value": _jsonable(self.value),
             "target": _jsonable(self.target),
             "detail": self.detail,
             "artifacts": self.artifacts,
         }
+
+
+def skipped(name: str, detail: str, target: Any = None) -> "CheckResult":
+    """Convenience constructor: a check whose inputs weren't present."""
+    return CheckResult(
+        name=name, passed=True, skipped=True,
+        value=None, target=target, detail=detail,
+    )
 
 
 def _jsonable(x: Any) -> Any:

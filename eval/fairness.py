@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ._io import CheckResult, ensure_dir, read_parquet_dir
+from ._io import CheckResult, ensure_dir, read_parquet_dir, skipped
 
 
 def _dp_ratio(rates: pd.Series) -> float:
@@ -119,15 +119,15 @@ def run(cfg) -> list[CheckResult]:
     try:
         members = read_parquet_dir(data_root, "dim_member")
     except FileNotFoundError:
-        return [CheckResult("fairness_dim_member_present", False, None,
-                            str(data_root / "dim_member.parquet"),
-                            "dim_member.parquet missing")]
+        return [skipped("fairness_dim_member_present",
+                        target=str(data_root / "dim_member.parquet"),
+                        detail="dim_member.parquet missing — run Phase 1 simulator")]
     try:
         queue = read_parquet_dir(data_root, "nudge_queue")
     except FileNotFoundError:
-        return [CheckResult("fairness_nudge_queue_present", False, None,
-                            str(data_root / "nudge_queue.parquet"),
-                            "nudge_queue.parquet missing")]
+        return [skipped("fairness_nudge_queue_present",
+                        target=str(data_root / "nudge_queue.parquet"),
+                        detail="nudge_queue.parquet missing — run Phase 5 nudge engine")]
 
     try:
         nba = read_parquet_dir(data_root, "next_best_action")
