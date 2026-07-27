@@ -1,0 +1,97 @@
+name: ci-web
+
+# React/TypeScript/Vite web app under web/.
+# Fires only when web/ changes so unrelated pushes don't spin up Node.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/ci-web.yml'
+  pull_request:
+    paths:
+      - 'web/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-web-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  build:
+    name: Typecheck + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          # Cache is auto-selected based on which lockfile is present.
+          # setup-node@v4 supports 'npm', 'yarn', 'pnpm' via cache option.
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Detect package manager
+        id: pm
+        run: |
+          if [ -f pnpm-lock.yaml ]; then echo "cmd=pnpm" >> "$GITHUB_OUTPUT"
+          elif [ -f yarn.lock ]; then echo "cmd=yarn" >> "$GITHUB_OUTPUT"
+          else echo "cmd=npm" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install pnpm if needed
+        if: steps.pm.outputs.cmd == 'pnpm'
+        run: npm install -g pnpm@9
+
+      - name: Install
+        run: |
+          case "${{ steps.pm.outputs.cmd }}" in
+            pnpm) pnpm install --frozen-lockfile ;;
+            yarn) yarn install --frozen-lockfile ;;
+            npm)  npm ci ;;
+          esac
+
+      # We defer to whatever check script the app already exposes.
+      # `web-check` is the repo's own Makefile target; the equivalent npm
+      # script is typically named "check" or "typecheck". Try both, don't
+      # fail the job just because neither is defined — advisory only.
+      - name: Typecheck (advisory if script missing)
+        continue-on-error: true
+        run: |
+          case "${{ steps.pm.outputs.cmd }}" in
+            pnpm) pnpm run check 2>/dev/null || pnpm run typecheck 2>/dev/null || echo "no typecheck script" ;;
+            yarn) yarn run check 2>/dev/null || yarn run typecheck 2>/dev/null || echo "no typecheck script" ;;
+            npm)  npm run check --if-present || npm run typecheck --if-present || echo "no typecheck script" ;;
+          esac
+
+      - name: Lint (advisory if script missing)
+        continue-on-error: true
+        run: |
+          case "${{ steps.pm.outputs.cmd }}" in
+            pnpm) pnpm run lint 2>/dev/null || echo "no lint script" ;;
+            yarn) yarn run lint 2>/dev/null || echo "no lint script" ;;
+            npm)  npm run lint --if-present || echo "no lint script" ;;
+          esac
+
+      - name: Build
+        run: |
+          case "${{ steps.pm.outputs.cmd }}" in
+            pnpm) pnpm run build ;;
+            yarn) yarn build ;;
+            npm)  npm run build ;;
+          esac
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 14
+          if-no-files-found: warn

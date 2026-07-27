@@ -1,0 +1,42 @@
+# AURUM · Ruff configuration
+#
+# Ruff replaces black + isort + flake8 in one binary. This config is
+# deliberately conservative — we lint real bugs (F, E9) hard and treat
+# style rules as advisory. Tighten the rule set in a follow-up PR once
+# the codebase settles.
+
+target-version = "py311"
+line-length = 100
+
+extend-exclude = [
+  "data/**",
+  "models/**",
+  "reports/**",
+  "web/**",              # separate Node/Prettier pipeline handles web/
+  ".venv/**",
+  "**/__pycache__/**",
+]
+
+[lint]
+# Only these families are enforced (job fails on violations):
+#   F     — pyflakes (undefined names, unused imports, real bugs)
+#   E9    — pycodestyle syntax errors
+#   W605  — invalid escape sequences
+#   B     — flake8-bugbear (likely-bug patterns)
+select = ["F", "E9", "W605", "B"]
+
+# Explicit ignores — avoid friction on patterns that are fine in this codebase.
+ignore = [
+  "B008",   # function calls in argument defaults (FastAPI Depends idiom)
+  "B905",   # zip() without strict=... (Py 3.10+ nicety, not critical)
+]
+
+# Tests get some slack for common patterns.
+[lint.per-file-ignores]
+"tests/**" = ["F401", "F811", "B011"]
+"**/__init__.py" = ["F401"]     # re-exports are common in package __init__
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"

@@ -1,0 +1,110 @@
+name: ci-python
+
+# Fires on any push touching Python source, tests, config, or dependency manifests.
+# Existing eval.yml (from Module 1) covers only eval/ + test_eval.py; this
+# workflow is the broader Python gate for the whole repo.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.py'
+      - 'pyproject.toml'
+      - 'ruff.toml'
+      - '.python-version'
+      - '.github/workflows/ci-python.yml'
+  pull_request:
+    paths:
+      - '**/*.py'
+      - 'pyproject.toml'
+      - 'ruff.toml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-python-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install ruff
+        run: python -m pip install --upgrade "ruff>=0.6"
+      # Ruff's default rule set here is intentionally narrow (real bugs only —
+      # undefined names, syntax errors, unused imports). Stylistic rules stay
+      # advisory so the workflow doesn't fail on pre-existing code the moment
+      # this lands. Tighten in a follow-up PR when the codebase is ready.
+      - name: ruff check (errors only)
+        run: ruff check .
+      - name: ruff format --check (advisory)
+        continue-on-error: true
+        run: ruff format --check .
+
+  test:
+    name: Unit tests · Py${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: 'pip'
+
+      - name: Install project + test deps
+        run: |
+          python -m pip install --upgrade pip
+          # Install the repo itself (with any extras defined in pyproject.toml).
+          # If pyproject doesn't declare all deps, we fall back to a minimal
+          # set that covers the eval + demo modules we own.
+          if grep -q '\[project\.optional-dependencies\]' pyproject.toml 2>/dev/null; then
+            python -m pip install -e ".[dev]" || python -m pip install -e .
+          else
+            python -m pip install -e . || true
+          fi
+          python -m pip install pytest "pandas>=2.0" "numpy<3" scikit-learn pyyaml
+
+      - name: Show installed versions
+        run: python -m pip list
+
+      - name: Run pytest
+        run: |
+          python -m pytest tests/ -v --tb=short --junit-xml=pytest-report.xml
+
+      - name: Upload pytest report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-report-py${{ matrix.python }}
+          path: pytest-report.xml
+          retention-days: 14
+
+  compile:
+    name: Byte-compile check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      # The README already runs this as a smoke; mirror it in CI so a syntax
+      # error anywhere in the Python tree is caught in <30s without needing
+      # deps installed. Skips any directories that don't exist yet.
+      - name: py_compile all Python source
+        run: |
+          set -e
+          modules=""
+          for d in simulator warehouse actuarial ml nudge api eval demo tests; do
+            if [ -d "$d" ]; then modules="$modules $d"; fi
+          done
+          echo "compiling: $modules"
+          python -m compileall -q $modules
