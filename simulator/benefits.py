@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from simulator.catalog import CATEGORIES, MCC_BY_CATEGORY, MERCHANTS_BY_CATEGORY
+from simulator.catalog import MCC_BY_CATEGORY, MERCHANTS_BY_CATEGORY
 from simulator.config import SimulationConfig
 from simulator.probability import hazard_to_probability
 from simulator.transactions import TRANSACTION_COLUMNS, empty_transactions
@@ -189,7 +189,7 @@ def generate_benefit_activity(
             required_share = min(0.22, 0.12 * len(eligible_categories))
             affinity = float(np.clip(hidden_weights.sum() / required_share, 0.0, 1.0))
 
-            for period_ordinal, (period_start, period_end) in enumerate(periods, start=1):
+            for _period_ordinal, (period_start, period_end) in enumerate(periods, start=1):
                 if period_end < member_since or period_start > config.end_date:
                     continue
                 natural_days = (period_end - period_start).days + 1

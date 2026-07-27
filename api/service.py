@@ -98,9 +98,6 @@ def project_portfolio_roi(
         churn = float(row["predicted_churn_probability"])
         rvr = float(row["rvr_12m"])
         weight = 1.0 + request.churn_multiplier * churn * float(rvr < 1.0)
-        candidate_value = uplift * (
-            remaining + request.issuer_take_rate * halo
-        ) * weight
         member_value += uplift * remaining * weight
         discount_revenue += uplift * request.issuer_take_rate * halo * weight
         incremental_redemptions += uplift
