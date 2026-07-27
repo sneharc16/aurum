@@ -1,0 +1,159 @@
+# AURUM live-site demo storyboard — spec §12.9.
+#
+# The story: one PLAT member, Priya, RVR 0.61, anniversary in 74 days.
+# Show her unclaimed $283 on the Value Meter → flip to the issuer console
+# → show M2 flags her → show M3 says persuadable → send the nudge →
+# simulate redemption → ring moves → portfolio ROI tracker ticks up.
+# End-to-end, sixty seconds.
+#
+# Each step has:
+#   - action: one of  navigate | wait | caption | scroll_to | hover
+#             click | screenshot | eval | pause
+#   - args: action-specific parameters
+#   - duration_s: how long this step holds on screen (drives SRT + video timing)
+#   - narration: on-screen caption + subtitle text for this beat
+#
+# Selectors use text-content matching (Playwright get_by_text / get_by_role)
+# which is stable across React rebuilds. If a selector doesn't match, the
+# step logs a warning and continues — the recording never crashes.
+
+site:
+  base_url: https://aurum-value.dxtx8yxfjr.chatgpt.site
+  showcase_member_id: M00000427
+  showcase_member_name: Priya
+  viewport: { width: 1440, height: 900 }
+  # Slower is better for a demo — humans read at ~4 words/sec.
+  default_transition_ms: 400
+  # If the deployed site takes a moment to hydrate, extend this.
+  page_load_timeout_ms: 20000
+
+output:
+  video_dir: reports/demo/video
+  screenshot_dir: reports/demo/screenshots
+  subtitle_path: reports/demo/aurum_demo.srt
+  manifest_path: reports/demo/demo_manifest.json
+  video_size: { width: 1440, height: 900 }
+
+# On-screen caption overlay styling.
+overlay:
+  # Rendered at the bottom of the viewport during recording.
+  position: bottom            # bottom | top
+  max_width_pct: 70
+  font_family: "'Libre Franklin', Helvetica, Arial, sans-serif"
+  # Match §11.5.1 tokens.
+  background: "rgba(0, 23, 90, 0.92)"    # --aurum-deep at 92%
+  color: "#FFFFFF"
+  border_radius_px: 12
+  padding: "18px 28px"
+
+# The storyboard. 60s ≈ 12–15 beats.
+storyboard:
+
+  # ------------------------------------------------------------------ TITLE
+  - name: title_card
+    action: caption
+    duration_s: 3
+    narration: |
+      AURUM — Attributed Unrealized-value & Retention Uplift Model.
+      Sixty seconds. One member. End to end.
+
+  # ------------------------------------------------------------------ MEMBER
+  - name: open_value_meter
+    action: navigate
+    args: { path: "/" }
+    duration_s: 2
+    narration: "This is Priya's Value Meter. Real card member view."
+
+  - name: rvr_ring_focus
+    action: scroll_to
+    args: { text: ["Value", "realized"], strategy: any }
+    duration_s: 4
+    narration: |
+      Priya's Realized Value Ratio is 0.61.
+      She has recovered $546 of her $895 annual fee.
+      Anniversary is in 74 days.
+
+  - name: unclaimed_top3
+    action: scroll_to
+    args: { text: ["Unclaimed", "remaining", "left"], strategy: any }
+    duration_s: 5
+    narration: |
+      Three unclaimed benefits — $283 on the table right now.
+      $100 quarterly dining. $50 retail. $25 monthly digital entertainment.
+      Every one auditable against her transaction ledger to the cent.
+
+  - name: protection_drawer
+    action: scroll_to
+    args: { text: ["protection", "coverage", "insurance"], strategy: any }
+    duration_s: 5
+    narration: |
+      $418 of embedded protection value carried by her purchases.
+      Actuarially computed — limited-expected-value integral,
+      Beta-Binomial claim-rate shrinkage. No self-reporting required.
+
+  # ------------------------------------------------------------------ ISSUER
+  - name: open_console
+    action: navigate
+    args: { path: "/console" }
+    duration_s: 2
+    narration: "Same member — issuer view."
+
+  - name: churn_risk_tile
+    action: scroll_to
+    args: { text: ["Churn", "risk", "RVR"], strategy: any }
+    duration_s: 5
+    narration: |
+      M2 — XGBoost AFT survival model. Priya sits in the red RVR<1 band.
+      Top SHAP driver: her RVR trajectory. Renewal is the danger zone.
+
+  - name: uplift_tile
+    action: scroll_to
+    args: { text: ["Qini", "Uplift", "τ", "tau"], strategy: any }
+    duration_s: 6
+    narration: |
+      M3 — X-learner causal uplift. Priya's dining-credit τ̂ is +0.24.
+      Persuadable, not sure-thing, not sleeping-dog. Send her the nudge.
+
+  - name: money_burning
+    action: scroll_to
+    args: { text: ["burning", "expected forfeiture", "expiring"], strategy: any }
+    duration_s: 4
+    narration: |
+      Aggregate: $412k of expected forfeiture this week —
+      calibrated M1 propensity × remaining caps.
+
+  # ------------------------------------------------------------------ ACTION
+  - name: nudge_send
+    action: caption
+    duration_s: 3
+    narration: |
+      One nudge — $100 dining credit reminder, in-app, 6 PM local.
+      10% held out for causal measurement.
+
+  - name: rvr_after_click
+    action: navigate
+    args: { path: "/?member=M00000427" }
+    duration_s: 5
+    narration: |
+      Priya opens the app, taps the dining card, books a meal.
+      Ring animates: $546 → $646. RVR 0.61 → 0.72.
+      Break-even now 21 days out instead of 74.
+
+  # ------------------------------------------------------------------ ROI
+  - name: roi_tracker
+    action: navigate
+    args: { path: "/console" }
+    duration_s: 5
+    narration: |
+      Portfolio ROI tile. Campaign to date:
+      Incremental redemptions +$46k with 95% CI excluding zero.
+      Spend halo +$1.9M → $44k discount revenue at η = 2.3%.
+
+  # ------------------------------------------------------------------ CLOSE
+  - name: close_card
+    action: caption
+    duration_s: 3
+    narration: |
+      Universal transparency for every member.
+      Causally-targeted outreach we can prove worked.
+      That is AURUM.
