@@ -1,0 +1,63 @@
+# AURUM · Docker build context exclusions.
+# Keep the image small and avoid leaking secrets / dev cruft.
+
+# --- Version control ---
+.git
+.gitignore
+.github
+
+# --- Dev tooling ---
+.venv
+venv
+.pytest_cache
+.ruff_cache
+.mypy_cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+
+# --- Editor / IDE ---
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+
+# --- Testing / eval outputs ---
+tests
+reports
+htmlcov
+.coverage
+*.coverage.*
+coverage.xml
+pytest-report.xml
+
+# --- Simulator ground truth (never ship to prod) ---
+data/*/ground_truth
+data/full
+
+# --- Frontend (built separately on Vercel) ---
+web
+
+# --- Demo module (not needed in prod API image) ---
+demo
+
+# --- Docs, drop notes ---
+docs
+*.md
+!README.md
+
+# --- Environment / secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.json.enc
+
+# --- Install artifacts ---
+*.egg-info
+build
+dist

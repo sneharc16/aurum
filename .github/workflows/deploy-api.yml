@@ -1,0 +1,115 @@
+name: deploy-api
+
+# Auto-deploy the AURUM API to Cloud Run whenever the api/ or its
+# dependencies change on main.
+#
+# ONE-TIME GCP SETUP required (see docs/DEPLOY.md for detailed commands):
+#   1. Create a service account:  aurum-deployer@PROJECT.iam.gserviceaccount.com
+#      with roles: run.admin, artifactregistry.writer, iam.serviceAccountUser,
+#      cloudbuild.builds.editor
+#   2. Create a workload-identity-pool + provider for github.com/sneharc16/aurum
+#   3. Add three GitHub repo secrets:
+#        GCP_PROJECT_ID              = your-project-id
+#        GCP_WORKLOAD_IDENTITY_PROVIDER = projects/N/locations/global/workloadIdentityPools/POOL/providers/PROVIDER
+#        GCP_SERVICE_ACCOUNT         = aurum-deployer@PROJECT.iam.gserviceaccount.com
+#
+# Without those secrets set, the workflow is a no-op (won't fail the build).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'api/**'
+      - 'actuarial/**'
+      - 'ml/**'
+      - 'nudge/**'
+      - 'warehouse/**'
+      - 'eval/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'pyproject.toml'
+      - 'deploy/api/**'
+      - '.github/workflows/deploy-api.yml'
+  workflow_dispatch:
+    inputs:
+      allow_unauth:
+        description: 'Public API (--allow-unauthenticated)?'
+        type: boolean
+        default: true
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Cloud Run deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # OIDC → GCP auth. No long-lived JSON keys.
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets presence (soft gate)
+        id: gate
+        run: |
+          if [ -z "${{ secrets.GCP_PROJECT_ID }}" ] || [ -z "${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "⚠  GCP deploy secrets not configured — skipping deploy (see docs/DEPLOY.md)."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Authenticate to GCP
+        if: steps.gate.outputs.skip == 'false'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        if: steps.gate.outputs.skip == 'false'
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+
+      - name: Submit build + deploy via Cloud Build
+        if: steps.gate.outputs.skip == 'false'
+        run: |
+          ALLOW_UNAUTH="${{ inputs.allow_unauth || 'true' }}"
+          gcloud builds submit \
+            --config=deploy/api/cloudbuild.yaml \
+            --substitutions="_IMAGE_TAG=${GITHUB_SHA::7},_ALLOW_UNAUTH=${ALLOW_UNAUTH}"
+
+      - name: Capture deployed URL
+        if: steps.gate.outputs.skip == 'false'
+        id: url
+        run: |
+          URL="$(gcloud run services describe aurum-api --region=us-central1 --format='value(status.url)')"
+          echo "url=${URL}" >> "$GITHUB_OUTPUT"
+          {
+            echo "## AURUM API deployed"
+            echo ""
+            echo "- URL: ${URL}"
+            echo "- Docs: ${URL}/docs"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke test the deployed API
+        if: steps.gate.outputs.skip == 'false'
+        run: |
+          URL="${{ steps.url.outputs.url }}"
+          for i in 1 2 3 4 5; do
+            if curl -fsS "${URL}/docs" >/dev/null; then
+              echo "✅ API is up at ${URL}"
+              exit 0
+            fi
+            echo "attempt $i failed, retrying in 5s..."
+            sleep 5
+          done
+          echo "❌ API failed to respond to /docs after 5 attempts"
+          exit 1
