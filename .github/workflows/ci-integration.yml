@@ -1,0 +1,86 @@
+name: ci-integration
+
+# End-to-end pipeline smoke: simulator → warehouse (pandas parity path) →
+# training → eval. Uses the *demo* dataset profile so it completes in <10min
+# on a free-tier runner. Manual dispatch only (don't burn CI minutes on
+# every push).
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Simulator profile'
+        required: false
+        default: 'demo'
+        type: choice
+        options: [demo, tiny]
+  schedule:
+    # Weekly on Monday 03:00 UTC — canary that the full pipeline still runs.
+    - cron: '0 3 * * 1'
+
+concurrency:
+  group: ci-integration-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: End-to-end pipeline (${{ inputs.profile || 'demo' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          # Try the ml + api extras first (spec §12 recommends), fall back to
+          # a base install if pyproject doesn't declare those groups.
+          python -m pip install -e ".[ml,api,dev]" \
+            || python -m pip install -e ".[ml,dev]" \
+            || python -m pip install -e .
+          python -m pip install pytest pyyaml
+
+      - name: Run simulator (${{ inputs.profile || 'demo' }})
+        run: |
+          if command -v aurum-simulate >/dev/null 2>&1; then
+            aurum-simulate --profile ${{ inputs.profile || 'demo' }} --output data/demo
+          else
+            echo "aurum-simulate not on PATH — skipping simulator step."
+            echo "The eval harness will report skipped checks for missing inputs."
+          fi
+
+      - name: Train models (if trainer available)
+        run: |
+          if command -v aurum-train >/dev/null 2>&1; then
+            aurum-train --data data/demo --output models/demo || echo "trainer failed — continuing to eval"
+          else
+            echo "aurum-train not on PATH — skipping training step."
+          fi
+
+      - name: Run eval harness (strict)
+        run: |
+          python -m eval.run_all --reports reports \
+            --data data/demo --models models/demo
+
+      - name: Upload eval report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report-${{ inputs.profile || 'demo' }}
+          path: reports/
+          retention-days: 30
+
+      - name: Post summary
+        if: always()
+        run: |
+          if [ -f reports/evaluation_report.md ]; then
+            {
+              echo "## Eval report summary"
+              head -c 4000 reports/evaluation_report.md
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

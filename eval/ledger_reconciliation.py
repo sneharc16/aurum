@@ -20,9 +20,7 @@ is checked in.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterable
 
-import numpy as np
 import pandas as pd
 
 from ._io import CheckResult, read_parquet_dir, skipped

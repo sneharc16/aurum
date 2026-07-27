@@ -124,7 +124,7 @@ def measurable_uplift_check(queue: pd.DataFrame, cfg_nudge: dict, out_dir: Path)
             hold["category_spend_60d_usd"].to_numpy(),
         )
     else:
-        s_diff = s_se = s_lo = s_hi = float("nan")
+        s_diff = s_lo = s_hi = float("nan")
 
     eta = float(cfg_nudge["spend_halo_take_rate"])
     incremental_disc_rev = (s_diff * eta * n1) if not np.isnan(s_diff) else float("nan")
