@@ -45,7 +45,7 @@ AURUM separates two decisions permanently:
    incremental benefit net of member-attention cost, with randomized holdouts
    used to prove ROI.
 
-The system's north-star member metric is:
+The system's key member metric is:
 
 ```
 RVR = trailing-12-month realized benefit value / annual fee
